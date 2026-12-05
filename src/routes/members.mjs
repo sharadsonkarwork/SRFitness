@@ -315,7 +315,9 @@ export default async function memberRoutes(app) {
               <div>
                 <p><strong>QR code:</strong> active. Contains a random code only, no personal details.</p>
                 <p><strong>Fingerprint:</strong> ${fingers.length ? `${fingers.length} finger${fingers.length > 1 ? 's' : ''} enrolled` : 'not enrolled'}${req.settings.fingerprint_mode === 'test' && fingers.some((f) => f.provider === 'test') ? ' (test)' : ''}. <a href="/members/${m.member_id}/fingerprint">${fingers.length ? 'Manage fingerprint' : 'Enrol fingerprint'}</a></p>
-                ${req.settings.face_mode === 'on' || hasFace ? html`<p><strong>Face:</strong> ${hasFace ? 'enrolled' : 'not enrolled'}. <a href="/members/${m.member_id}/face">${hasFace ? 'Manage face' : 'Enrol face'}</a></p>` : ''}
+                <p><strong>Face:</strong> ${hasFace ? 'enrolled' : 'not enrolled'}. ${req.settings.face_mode === 'on' || hasFace
+                  ? html`<a href="/members/${m.member_id}/face">${hasFace ? 'Manage face' : 'Enrol face'}</a>`
+                  : req.user.role === 'owner' ? html`Face recognition is off. <a href="/settings#face">Turn it on in Settings</a>.` : 'Face recognition is off. Ask the owner to turn it on.'}</p>
                 <div class="btn-row">
                   <a class="btn" href="/members/${m.member_id}/card">Print member card</a>
                   <form class="inline-form" method="post" action="/members/${m.member_id}/qr/reissue" data-confirm="Issue a new QR code? The member’s old card will stop working.">${csrfField(req)}<button class="btn" type="submit">Issue new QR code</button></form>

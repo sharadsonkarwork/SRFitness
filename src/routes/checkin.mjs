@@ -157,7 +157,7 @@ export default async function checkinRoutes(app) {
                 <button class="btn btn-primary" type="button" data-face-start>Turn on face camera</button>
                 <button class="btn" type="button" data-face-stop hidden>Stop</button>
               </div>
-            </section>` : ''}
+            </section>` : req.user.role === 'owner' ? html`<p class="hint">Face recognition is off. <a href="/settings#face">Turn it on in Settings</a>.</p>` : ''}
             ${fpOn ? html`<section class="panel" aria-labelledby="h-finger">
               <h2 id="h-finger">Fingerprint</h2>
               <p class="hint" data-fp-status role="status">${mode === 'test' ? 'Test mode: choose whose finger to simulate.' : 'Press the button, then place a finger on the scanner.'}</p>

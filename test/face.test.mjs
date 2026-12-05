@@ -140,3 +140,15 @@ test('deleting, archiving and turning off', async () => {
     assert.doesNotMatch((await s.c.get('/checkin')).body, /data-face-desk/);
   } finally { await s.done(); }
 });
+
+test('profile always shows the face option; points to Settings when off', async () => {
+  const s = await setup({ faceMode: 'off' });
+  try {
+    const c = new Client(s.app);
+    await c.login('boss');
+    const off = await c.get(`/members/${A}`);
+    assert.match(off.body, /<strong>Face:<\/strong> not enrolled\. Face recognition is off\. <a href="\/settings#face">/);
+    s.db.prepare(`UPDATE settings SET value = 'on' WHERE key = 'face_mode'`).run();
+    assert.match((await c.get(`/members/${A}`)).body, new RegExp(`href="/members/${A}/face">Enrol face`));
+  } finally { await s.done(); }
+});
