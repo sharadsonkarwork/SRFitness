@@ -13,7 +13,7 @@ import {
   soonDaysOf, normalisePhone, isValidPhone, newQrToken, validateMoney,
 } from '../lib/memberships.mjs';
 import { listMembers, memberCounts, memberBalance, MEMBER_FILTERS, MEMBER_SORTS } from '../lib/queries.mjs';
-import { csrfField, errorSummary, field, badge, pagination, emptyState } from '../views/layout.mjs';
+import { csrfField, errorSummary, field, badge, pagination, emptyState, person, initials, tint } from '../views/layout.mjs';
 import { revokeAll } from './biometrics.mjs';
 import { csvResponse } from './util.mjs';
 
@@ -26,12 +26,10 @@ const METHOD_CHOICES = [
   { value: 'bank', label: 'Bank transfer' }, { value: 'other', label: 'Other' },
 ];
 
-const initials = (name) => displayName(name).split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || '?';
-
 export function avatar(m, size = '') {
   return m.photo_path
     ? html`<img class="avatar ${size}" src="/members/${m.member_id}/photo?v=${m.updated_at ?? ''}" alt="">`
-    : html`<span class="avatar ${size}" aria-hidden="true">${initials(m.name)}</span>`;
+    : html`<span class="avatar ${size} ${size === 'avatar-xl' ? '' : tint(displayName(m.name))}" aria-hidden="true">${initials(displayName(m.name))}</span>`;
 }
 
 /** Plan radio cards. `periodFor(plan)` returns {start, end} to show under each plan. */
@@ -142,7 +140,7 @@ export default async function memberRoutes(app) {
             </tr></thead>
             <tbody>
               ${r.rows.map((m) => html`<tr>
-                <td data-label="Name"><a href="/members/${m.member_id}">${displayName(m.name)}</a></td>
+                <td data-label="Name">${person({ name: displayName(m.name), href: `/members/${m.member_id}`, photo: m.photo_path ? `/members/${m.member_id}/photo?v=${m.updated_at ?? ''}` : null })}</td>
                 <td data-label="Member ID" class="mono">${m.member_id}</td>
                 <td data-label="Phone" class="nowrap">${formatPhone(m.phone_number)}</td>
                 <td data-label="Registered" class="nowrap">${m.registration_date_approx ? html`<span title="Imported: on or before this date">≤ ${displayDate(m.registration_date)}</span>` : displayDate(m.registration_date)}</td>

@@ -1,14 +1,14 @@
 import { html, raw, escape } from '../lib/html.mjs';
 
 const NAV = [
-  { href: '/', label: 'Dashboard', key: 'dashboard', icon: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
-  { href: '/checkin', label: 'Check-in desk', key: 'checkin', icon: 'M3 11h8V3H3zm2-6h4v4H5zm8-2v8h8V3zm6 6h-4V5h4zM3 21h8v-8H3zm2-6h4v4H5zm13-2h-2v3h-3v2h3v3h2v-3h3v-2h-3z' },
-  { href: '/members', label: 'Members', key: 'members', icon: 'M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.7 0-8 1.3-8 4v3h8v-3c0-1 .4-2 1.2-2.8A11 11 0 0 0 8 13zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4z' },
-  { href: '/payments', label: 'Payments', key: 'payments', icon: 'M2 6h20v12H2zm2 2v8h16V8zm8 1.5A2.5 2.5 0 1 1 9.5 12 2.5 2.5 0 0 1 12 9.5z' },
-  { href: '/attendance', label: 'Attendance', key: 'attendance', icon: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zm-9-2-4-4 1.4-1.4 2.6 2.6 5.6-5.6L17 11z' },
-  { href: '/messages', label: 'WhatsApp', key: 'messages', icon: 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8.9-.3.2-.5 0a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3a.4.4 0 0 0 0-.4l-.7-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z' },
+  { href: '/', label: 'Dashboard', key: 'dashboard', group: 'desk', icon: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
+  { href: '/checkin', label: 'Check-in desk', key: 'checkin', group: 'desk', icon: 'M3 11h8V3H3zm2-6h4v4H5zm8-2v8h8V3zm6 6h-4V5h4zM3 21h8v-8H3zm2-6h4v4H5zm13-2h-2v3h-3v2h3v3h2v-3h3v-2h-3z' },
+  { href: '/members', label: 'Members', key: 'members', group: 'desk', icon: 'M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.7 0-8 1.3-8 4v3h8v-3c0-1 .4-2 1.2-2.8A11 11 0 0 0 8 13zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4z' },
+  { href: '/payments', label: 'Payments', key: 'payments', group: 'desk', icon: 'M2 6h20v12H2zm2 2v8h16V8zm8 1.5A2.5 2.5 0 1 1 9.5 12 2.5 2.5 0 0 1 12 9.5z' },
+  { href: '/attendance', label: 'Attendance', key: 'attendance', group: 'desk', icon: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zm-9-2-4-4 1.4-1.4 2.6 2.6 5.6-5.6L17 11z' },
+  { href: '/messages', label: 'WhatsApp', key: 'messages', group: 'desk', count: 'toSend', countNote: 'to send', icon: 'M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8.9-.3.2-.5 0a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3a.4.4 0 0 0 0-.4l-.7-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z' },
   { href: '/trainers', label: 'Trainers', key: 'trainers', owner: true, icon: 'M20.6 14.9 22 13.5 20.6 12l-3.6 3.6L8.4 7l3.6-3.6L10.6 2 9.2 3.4 7.8 2 5.6 4.2 4.2 2.8 2.8 4.2l1.4 1.4L2 7.8l1.4 1.4L2 10.6 3.4 12 7 8.4l8.6 8.6L12 20.6l1.4 1.4 1.4-1.4 1.4 1.4 2.2-2.2 1.4 1.4 1.4-1.4-1.4-1.4 2.2-2.2z' },
-  { href: '/data-issues', label: 'Data review', key: 'issues', owner: true, icon: 'M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z' },
+  { href: '/data-issues', label: 'Data review', key: 'issues', owner: true, count: 'highIssues', countNote: 'high priority', icon: 'M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z' },
   { href: '/staff', label: 'Staff accounts', key: 'staff', owner: true, icon: 'M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z' },
   { href: '/backups', label: 'Backups', key: 'backups', owner: true, icon: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-7 16a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm3-10H5V5h10z' },
   { href: '/settings', label: 'Settings', key: 'settings', owner: true, icon: 'M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.3 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.3-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 16.5 12 3.5 3.5 0 0 1 13 15.5z' },
@@ -25,16 +25,24 @@ const icon = (d) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true
  * @param {*} [o.actions]        html`` buttons beside the heading
  * @param {Array} [o.crumbs]     [{href, label}] breadcrumb trail
  */
-export function page({ title, req, active, body, actions, crumbs, notice, heading }) {
+export function page({ title, req, active, body, actions, crumbs, notice, heading, navCounts = {} }) {
   const user = req.user;
   const gym = req.settings?.gym_name || 'SR Fitness';
   const nav = NAV.filter((n) => !n.owner || user?.role === 'owner');
+  const groups = [['desk', 'Front desk'], ['owner', 'Owner']]
+    .map(([g, label]) => [g, label, nav.filter((n) => (n.group ?? 'owner') === g)])
+    .filter(([, , items]) => items.length);
+  const navItem = (n) => {
+    const c = n.count ? navCounts[n.count] : 0;
+    return html`<li><a href="${n.href}" ${n.key === active ? raw('aria-current="page"') : ''}>${icon(n.icon)}<span class="nav-label">${n.label}</span>${c ? html`<span class="nav-count">${c > 999 ? '999+' : c}<span class="visually-hidden"> ${n.countNote}</span></span>` : ''}</a></li>`;
+  };
   return html`<!doctype html>
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · ${gym}</title>
+<link rel="preload" href="/static/vendor/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <script src="/static/app.js" defer></script>
@@ -43,41 +51,75 @@ export function page({ title, req, active, body, actions, crumbs, notice, headin
 <a class="skip-link" href="#main">Skip to main content</a>
 ${user ? html`
 <div class="shell">
-  <header class="topbar">
-    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="sidebar" data-nav-toggle hidden>
-      ${icon('M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z')}<span>Menu</span>
-    </button>
-    <a class="brand" href="/">${gym}</a>
-    <form class="topsearch" role="search" aria-label="Member search" action="/members" method="get">
-      <label for="global-search" class="visually-hidden">Search members by name, member ID or phone</label>
-      <input id="global-search" name="q" type="search" placeholder="Search members (press /)" autocomplete="off" value="${req.query?.q && active === 'members' ? req.query.q : ''}">
-      <button type="submit" class="btn btn-icon" aria-label="Search">${icon('M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z')}</button>
-    </form>
-    <div class="account">
-      <span class="account-name">${user.display_name} <span class="role">${user.role === 'owner' ? 'Owner' : 'Staff'}</span></span>
-      <a class="btn btn-quiet" href="/account">Account</a>
-      <form method="post" action="/logout">${csrfField(req)}<button class="btn btn-quiet" type="submit">Sign out</button></form>
-    </div>
-  </header>
   <nav id="sidebar" class="sidebar" aria-label="Main">
-    <ul>
-      ${nav.map((n) => html`<li><a href="${n.href}" ${n.key === active ? raw('aria-current="page"') : ''}>${icon(n.icon)}<span>${n.label}</span></a></li>`)}
-    </ul>
-    <p class="sidebar-foot">Data in IST (Asia/Kolkata)</p>
-  </nav>
-  <main id="main" class="main" tabindex="-1">
-    ${crumbs?.length ? html`<nav aria-label="Breadcrumb" class="crumbs"><ol>${crumbs.map((c) => html`<li><a href="${c.href}">${c.label}</a></li>`)}<li aria-current="page">${title}</li></ol></nav>` : ''}
-    <div class="page-head">
-      <h1>${heading ?? title}</h1>
-      ${actions ? html`<div class="page-actions">${actions}</div>` : ''}
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">${gymMark(gym)}</span><span>${gym}</span></a>
+    ${groups.map(([g, label, items]) => html`<p class="nav-group" id="nav-${g}">${label}</p>
+    <ul aria-labelledby="nav-${g}">${items.map(navItem)}</ul>`)}
+    <div class="user-card">
+      <span class="avatar avatar-sm ${tint(user.display_name)}" aria-hidden="true">${initials(user.display_name)}</span>
+      <span class="user-meta"><span class="user-name">${user.display_name}</span><span class="user-role">${user.role === 'owner' ? 'Owner' : 'Staff'}</span></span>
+      <span class="user-actions">
+        <a class="btn btn-quiet btn-sm" href="/account">Account</a>
+        <form method="post" action="/logout">${csrfField(req)}<button class="btn btn-quiet btn-sm" type="submit">Sign out</button></form>
+      </span>
     </div>
-    ${notice ? noticeBox(notice) : ''}
-    ${body}
-  </main>
+    <p class="sidebar-foot">Times in IST (Asia/Kolkata)</p>
+  </nav>
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="sidebar" data-nav-toggle hidden>
+        ${icon('M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z')}<span>Menu</span>
+      </button>
+      <a class="brand brand-mobile" href="/"><span class="brand-mark" aria-hidden="true">${gymMark(gym)}</span><span>${gym}</span></a>
+      <form class="topsearch" role="search" aria-label="Member search" action="/members" method="get">
+        <label for="global-search" class="visually-hidden">Search members by name, member ID or phone</label>
+        ${icon('M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z')}
+        <input id="global-search" name="q" type="search" placeholder="Search name, phone or member ID" autocomplete="off" value="${req.query?.q && active === 'members' ? req.query.q : ''}">
+        <kbd aria-hidden="true">/</kbd>
+        <button type="submit" class="visually-hidden">Search</button>
+      </form>
+      <p class="today-chip">${icon('M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z')}<span>${todayLabel()}</span></p>
+    </header>
+    <main id="main" class="main" tabindex="-1">
+      ${crumbs?.length ? html`<nav aria-label="Breadcrumb" class="crumbs"><ol>${crumbs.map((c) => html`<li><a href="${c.href}">${c.label}</a></li>`)}<li aria-current="page">${title}</li></ol></nav>` : ''}
+      <div class="page-head">
+        <h1>${heading ?? title}</h1>
+        ${actions ? html`<div class="page-actions">${actions}</div>` : ''}
+      </div>
+      ${notice ? noticeBox(notice) : ''}
+      ${body}
+    </main>
+  </div>
 </div>` : html`<main id="main" class="auth-main" tabindex="-1">${notice ? noticeBox(notice) : ''}${body}</main>`}
 </body>
 </html>`;
 }
+
+/** "SR Fitness" -> "SR"; "Iron Gym" -> "IG". */
+const gymMark = (gym) => (gym.split(/\s+/).filter(Boolean).length > 1 && gym.split(/\s+/)[0].length <= 3 ? gym.split(/\s+/)[0] : gym.split(/\s+/).slice(0, 2).map((w) => w[0]).join('')).toUpperCase();
+
+/** "Aarsh Pal" -> "AP". Placeholders such as "(no name)" get "?". */
+export function initials(name) {
+  const s = String(name ?? '').trim();
+  if (!s || /^\(.*\)$/.test(s)) return '?';
+  return s.split(/\s+/).map((w) => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
+}
+
+/** A stable tint class for an initials avatar, so the same person keeps the same colour. */
+export function tint(name) {
+  let h = 0;
+  for (const ch of String(name ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `tint-${h % 6}`;
+}
+
+/** Name with an initials avatar and an optional second line, for lists and tables. */
+export function person({ name, href, sub, photo }) {
+  const av = photo ? html`<img class="avatar avatar-sm" src="${photo}" alt="">` : html`<span class="avatar avatar-sm ${tint(name)}" aria-hidden="true">${initials(name)}</span>`;
+  return html`<span class="person">${av}<span class="person-text">${href ? html`<a href="${href}">${name}</a>` : html`<span class="person-name">${name}</span>`}${sub ? html`<span class="person-sub">${sub}</span>` : ''}</span></span>`;
+}
+
+const todayFmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const todayLabel = () => todayFmt.format(new Date());
 
 export const csrfField = (req) => html`<input type="hidden" name="_csrf" value="${req.csrf ?? ''}">`;
 

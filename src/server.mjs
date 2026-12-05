@@ -181,7 +181,12 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
     const req = this.request;
     const n = req.query?.n;
     const notice = opts.notice ?? (n && NOTICES[n] ? { kind: 'success', text: NOTICES[n] } : null);
-    return this.type('text/html; charset=utf-8').send(String(page({ ...opts, req, notice })));
+    let navCounts = {};
+    if (req.user) {
+      navCounts.toSend = db.prepare(`SELECT count(*) n FROM messages WHERE status = 'pending' AND channel = 'click'`).get().n;
+      if (req.user.role === 'owner') navCounts.highIssues = db.prepare(`SELECT count(*) n FROM data_issues WHERE status = 'open' AND severity = 'high'`).get().n;
+    }
+    return this.type('text/html; charset=utf-8').send(String(page({ ...opts, req, notice, navCounts })));
   });
 
   app.get('/healthz', async () => ({ ok: true }));

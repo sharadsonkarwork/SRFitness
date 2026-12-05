@@ -49,7 +49,7 @@ export function listMembers(db, { q = '', filter = 'all', sort = 'name', dir = '
   const pages = Math.max(1, Math.ceil(total / perPage));
   const p = Math.min(Math.max(1, Number(page) || 1), pages);
   const rows = db.prepare(`SELECT m.member_id, m.name, m.phone_number, m.registration_date, m.registration_date_approx,
-      m.expiration_date, m.status, ${BALANCE} AS balance,
+      m.expiration_date, m.status, m.photo_path, m.updated_at, ${BALANCE} AS balance,
       (SELECT max(check_in) FROM attendances a WHERE a.member_id = m.member_id) AS last_visit
     FROM members m ${whereSql}
     ORDER BY ${sortCol} ${direction} NULLS LAST, m.member_id
