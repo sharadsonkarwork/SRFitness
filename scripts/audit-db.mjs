@@ -12,6 +12,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { basename, join, resolve } from 'node:path';
 
 const src = process.argv[2];
@@ -21,7 +22,7 @@ if (!src || !existsSync(src)) {
 }
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const root = resolve(new URL('..', import.meta.url).pathname);
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const backupDir = join(root, 'data', 'backups');
 const reportDir = join(root, 'data', 'reports');
 mkdirSync(backupDir, { recursive: true });

@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db/connection.mjs';
 import { upgradeDatabase } from './db/upgrade.mjs';
+import { isMain } from './lib/main.mjs';
 import { newToken, sha256 } from './lib/auth.mjs';
 import { nowStamp } from './lib/dates.mjs';
 import { getSettings } from './lib/settings.mjs';
@@ -218,7 +219,7 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   return app;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const dbPath = process.env.SRF_DB ?? resolve(ROOT, 'data/srfitness.db');
   const host = process.env.HOST ?? '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);

@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { createReadStream, existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { html, raw } from '../lib/html.mjs';
 import { addDays, displayDate, displayDateTime, isIsoDate, nowStamp, today } from '../lib/dates.mjs';
 import { rupees, count, displayName, formatPhone, METHOD_LABELS } from '../lib/format.mjs';
@@ -16,7 +17,8 @@ import { csrfField, errorSummary, field, badge, pagination, emptyState } from '.
 import { revokeAll } from './biometrics.mjs';
 import { csvResponse } from './util.mjs';
 
-export const PHOTO_DIR = resolve(process.env.SRF_PHOTOS ?? 'data/photos');
+// Relative to the app folder, not wherever the app was started from.
+export const PHOTO_DIR = resolve(fileURLToPath(new URL('../../', import.meta.url)), process.env.SRF_PHOTOS ?? 'data/photos');
 const MAX_PHOTO = 3 * 1024 * 1024;
 
 const METHOD_CHOICES = [
@@ -527,8 +529,12 @@ export default async function memberRoutes(app) {
       <div class="btn-row"><button class="btn btn-primary" type="submit">Record payment</button><a class="btn btn-quiet" href="/members/${m.member_id}">Cancel</a></div>
     </form>`;
 
-  const loadDue = (memberId, msId) => db.prepare(`SELECT b.*, ms.plan_label, ms.end_date FROM membership_balances b JOIN memberships ms ON ms.id = b.membership_id
-    WHERE b.membership_id = ? AND b.member_id = ?`).get(Number(msId), memberId);
+  // Without a membership in the link (e.g. from the check-in desk), take the oldest period with money owed.
+  const loadDue = (memberId, msId) => (msId
+    ? db.prepare(`SELECT b.*, ms.plan_label, ms.end_date FROM membership_balances b JOIN memberships ms ON ms.id = b.membership_id
+        WHERE b.membership_id = ? AND b.member_id = ?`).get(Number(msId), memberId)
+    : db.prepare(`SELECT b.*, ms.plan_label, ms.end_date FROM membership_balances b JOIN memberships ms ON ms.id = b.membership_id
+        WHERE b.member_id = ? AND b.balance > 0 ORDER BY ms.end_date, ms.id LIMIT 1`).get(memberId));
 
   app.get('/members/:id/pay', async (req, reply) => {
     const m = getMember(req.params.id);

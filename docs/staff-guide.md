@@ -1,0 +1,73 @@
+# Front desk guide
+
+Open the app from the shortcut. If the black window is closed, the app is
+off: double-click **SR Fitness** to start it again.
+
+## Checking members in
+
+Use **Check-in desk** (left menu). Keep it open all day.
+
+| You see and hear | What it means | What to do |
+|---|---|---|
+| Green: **Access granted** | Membership is valid | Nothing. If it says “Payment due”, remind them. |
+| Green, “Already checked in” | Scanned twice within 10 minutes | Nothing. It isn’t counted twice. |
+| Amber: **Membership expired** | Membership has ended | Send them to renew. If the owner allows it, use **Let them in anyway** and type the reason. |
+| Red: **Access denied** | Card or finger not recognised, or member archived | Search by name or phone. Check the photo. |
+| “Scanner problem” | Fingerprint scanner not working | Use their QR card or search by name. Tell the owner. |
+
+- **QR card:** the scanner fills the box by itself. If it doesn’t, click in
+  the box first.
+- **No card:** type their name, phone number or member ID, press Check,
+  check the photo, then press **Check in**.
+- **No sound:** press **Turn on sound** on the desk screen, and check the
+  speaker volume.
+
+## New member
+
+**Members → Register member.** Enter name, mobile and plan, and the money
+received. If they pay part now, enter only what they paid: the rest shows as
+due. Ask: “Can we send you WhatsApp reminders?” and tick the box only if
+they say yes. Give them the receipt and print their card.
+
+## Renewal
+
+Open the member → **Renew**. The new period starts the day after their
+current expiry. Enter the money received.
+
+## Taking money owed
+
+Open the member → **Record payment** (next to the amount due), or **Take
+payment** on the check-in result.
+
+**UPI:** record it only after you see the money arrive. Type the UTR /
+reference number. A member saying “I’ve paid” is not enough.
+
+## Mistakes
+
+You can’t delete a payment. Tell the owner: they reverse it, and the record
+of what happened is kept.
+
+## Fingerprint enrolment
+
+Open the member → **Enrol fingerprint**. Read the statement on screen to the
+member. Tick the box only if they agree. If they say no, that’s fine: they
+use their QR card. Then scan the same finger twice.
+
+If a member asks to remove their fingerprint: open the member → **Manage
+fingerprint** → **Delete**.
+
+## WhatsApp
+
+**WhatsApp** (left menu) → **To send**:
+
+1. Press **Open in WhatsApp**. WhatsApp opens with the message ready.
+2. Send it.
+3. Come back and press **Mark as sent**.
+
+When a member replies **YES** or **NO** to the permission message, press
+**Yes** or **No** under “Waiting for a reply”. If anyone replies **STOP**,
+open them and press **Record: stop reminders**.
+
+## Before you go home
+
+Nothing to do: the backup runs by itself at night. Leave the app running.

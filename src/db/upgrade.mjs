@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LATEST_VERSION, migrate } from './migrations.mjs';
 import { nowStamp } from '../lib/dates.mjs';
+import { isMain } from '../lib/main.mjs';
 
 export function upgradeDatabase(path, { log = console.log } = {}) {
   path = resolve(path);
@@ -45,7 +46,7 @@ export function upgradeDatabase(path, { log = console.log } = {}) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const target = process.argv[2] ?? resolve(fileURLToPath(new URL('../../data/srfitness.db', import.meta.url)));
   try {
     const r = upgradeDatabase(target);

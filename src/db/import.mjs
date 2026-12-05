@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { migrate } from './migrations.mjs';
 import { verifyAgainstSource } from './verify.mjs';
 import { nowStamp } from '../lib/dates.mjs';
+import { isMain } from '../lib/main.mjs';
 
 export function importDatabase({ source, out, replace = false, discardAppData = false, log = console.log }) {
   source = resolve(source);
@@ -99,7 +100,7 @@ export function importDatabase({ source, out, replace = false, discardAppData = 
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('import.mjs')) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const source = args.find((a) => !a.startsWith('--'));
   const outIdx = args.indexOf('--out');

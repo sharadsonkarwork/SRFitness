@@ -1,6 +1,6 @@
 {
   "name": "srfitness",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Gym management system for SR Fitness: members, trainers, memberships, payments and attendance.",
   "type": "module",
@@ -24,7 +24,6 @@
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",
     "pdfkit": "^0.21.0",
-    "qrcode": "^1.5.4",
-    "zod": "^4.6.7"
+    "qrcode": "^1.5.4"
   }
 }

@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { html } from '../lib/html.mjs';
 import { hashPassword, verifyPassword, passwordProblem, newToken, sha256 } from '../lib/auth.mjs';
 import { nowStamp } from '../lib/dates.mjs';

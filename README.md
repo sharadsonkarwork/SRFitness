@@ -10,10 +10,16 @@ payments, receipts, a check-in desk (QR and fingerprint) and attendance, built o
 | 2. Core: sign-in and roles, dashboard, members, trainers, renewals, payments, receipts | Done |
 | 3. Check-in desk: QR, search, Mantra MFS100 fingerprint, spoken results, attendance reports | Built and tested in software. **Fingerprint not yet tested on the gym’s scanner**: see [docs/fingerprint.md](docs/fingerprint.md) |
 | 4. WhatsApp reminders and opt-in, daily backups | Built and tested in software. Click-to-send works now; **the Cloud API hasn’t sent a real message yet**: see [docs/whatsapp.md](docs/whatsapp.md) |
-| 5. QA on the gym PC | Not started |
+| 5. QA and documentation | Done in software: see [docs/qa-report.md](docs/qa-report.md). **On-site checks still to do on the gym PC:** [docs/go-live-checklist.md](docs/go-live-checklist.md) |
 
 > **Privacy.** This repository is public. Never commit `gym.db`, anything in
 > `data/`, or exports. `.gitignore` blocks them; don't override it.
+
+## Guides
+
+- [Front desk guide](docs/staff-guide.md): for staff, in plain language.
+- [Go-live checklist](docs/go-live-checklist.md): for installation day on the gym PC.
+- [Fingerprint](docs/fingerprint.md), [WhatsApp](docs/whatsapp.md), [QA report](docs/qa-report.md), [Phase 1 data findings](docs/phase-1-findings.md).
 
 ## Install on the gym PC (Windows 10/11)
 
@@ -152,7 +158,7 @@ Every change is recorded in **Settings → Change history**.
 ## For developers
 
 ```bash
-npm test                         # 56 tests: rules, import, HTTP, check-in, fingerprint, WhatsApp, backups
+npm test                         # 61 tests: rules, import, HTTP, check-in, fingerprint, WhatsApp, backups, security
 npm run upgrade                  # back up, then apply new migrations (also done on start)
 npm run audit-db -- path/to/gym.db   # read-only audit report into data/reports/
 npm run dev                      # restart on file changes
@@ -162,4 +168,4 @@ Node 22, Fastify, better-sqlite3, server-rendered HTML with a small
 progressive-enhancement script; every form works without JavaScript.
 Times are IST (Asia/Kolkata), stored in the old system's format.
 Money is whole rupees. Accessibility target: WCAG 2.2 AA (axe-core checked on
-35 pages, zero violations).
+39 pages, zero violations; no sideways scrolling at 320 px).

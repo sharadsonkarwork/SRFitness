@@ -89,8 +89,8 @@ export default async function dashboardRoutes(app) {
             ${barChart({ id: 'c3', title: 'Net collections per month, last 12 months', alt: true, format: (v) => rupees(v), data: months.map((m) => ({ label: monthLabel(m), short: MONTHS[Number(m.slice(5)) - 1], value: monthRev.get(m) ?? 0 })) })}
           </section>
           <section class="panel" aria-labelledby="h-c4"><h2 id="h-c4">Payment methods, last 12 months</h2>
-            ${methods.length ? html`<table><thead><tr><th scope="col">Method</th><th scope="col" class="num">Payments</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Share</th></tr></thead>
-              <tbody>${methods.map((m) => html`<tr><td>${METHOD_LABELS[m.method]}</td><td class="num">${count(m.n)}</td><td class="num">${rupees(m.s)}</td><td class="num">${methodTotal ? Math.round((m.s / methodTotal) * 100) : 0}%</td></tr>`)}</tbody></table>
+            ${methods.length ? html`<div class="table-wrap"><table><thead><tr><th scope="col">Method</th><th scope="col" class="num">Payments</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Share</th></tr></thead>
+              <tbody>${methods.map((m) => html`<tr><td>${METHOD_LABELS[m.method]}</td><td class="num">${count(m.n)}</td><td class="num">${rupees(m.s)}</td><td class="num">${methodTotal ? Math.round((m.s / methodTotal) * 100) : 0}%</td></tr>`)}</tbody></table></div>
               <p class="hint">“Online (legacy)” is any non-cash payment from the old system.</p>` : html`<p class="muted">No payments in the last 12 months.</p>`}
           </section>
         </div>
