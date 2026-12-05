@@ -292,7 +292,11 @@ export default async function memberRoutes(app) {
               <dt>Membership expires</dt><dd><strong>${displayDate(m.expiration_date)}</strong>${legacyExpiryDiffers ? html` <span class="muted">(imported as ${displayDate(m.legacy_expiration_date)})</span>` : ''}</dd>
               <dt>Outstanding</dt><dd>${balance > 0 ? html`<strong>${rupees(balance)}</strong>` : '₹0'}${periods.some((p) => p.source === 'legacy') ? html` <span class="muted">· dues before this system are unknown</span>` : ''}</dd>
               <dt>Total paid</dt><dd>${rupees(totalPaid)} <span class="muted">across ${payments.filter((p) => p.kind === 'payment').length} payments</span></dd>
-              <dt>WhatsApp reminders</dt><dd>${m.whatsapp_opt_in === 1 ? `Agreed ${displayDate(m.whatsapp_opt_in_at)}` : m.whatsapp_opt_in === 0 ? 'Declined' : 'Not asked yet'}</dd>
+              <dt>WhatsApp reminders</dt><dd>${m.whatsapp_opt_in === 1 ? `Agreed ${displayDate(m.whatsapp_opt_in_at?.slice(0, 10))}` : m.whatsapp_opt_in === 0 ? `Declined ${m.whatsapp_opt_in_at ? displayDate(m.whatsapp_opt_in_at.slice(0, 10)) : ''}` : m.whatsapp_opt_in_requested_at ? `Asked ${displayDate(m.whatsapp_opt_in_requested_at.slice(0, 10))}, no reply yet` : 'Not asked yet'}
+                <form class="btn-row" method="post" action="/members/${m.member_id}/whatsapp">${csrfField(req)}
+                  ${m.whatsapp_opt_in !== 1 ? html`<button class="btn" name="answer" value="yes" type="submit">Record: agreed</button>` : ''}
+                  ${m.whatsapp_opt_in !== 0 ? html`<button class="btn" name="answer" value="no" type="submit">${m.whatsapp_opt_in === 1 ? 'Record: stop reminders' : 'Record: declined'}</button>` : ''}
+                </form></dd>
               ${m.notes ? html`<dt>Notes</dt><dd>${m.notes}</dd>` : ''}
               ${m.status === 'archived' ? html`<dt>Archived</dt><dd>${displayDateTime(m.archived_at)}: ${m.archived_reason}</dd>` : ''}
             </dl>

@@ -21,6 +21,8 @@ import trainerRoutes from './routes/trainers.mjs';
 import adminRoutes from './routes/admin.mjs';
 import checkinRoutes from './routes/checkin.mjs';
 import biometricRoutes from './routes/biometrics.mjs';
+import messageRoutes, { MESSAGE_NOTICES } from './routes/messages.mjs';
+import { startScheduler } from './lib/jobs.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const SESSION_COOKIE = 'srf_sid';
@@ -52,9 +54,13 @@ export const NOTICES = {
   plan_saved: 'Plan saved.',
   issue_updated: 'Review item updated.',
   signed_out: 'You have signed out.',
+  backup_done: 'Backup saved and checked.',
+  backup_failed: 'The backup failed. See the details below.',
   fingerprint_enrolled: 'Fingerprint enrolled. The member can now check in with that finger.',
   fingerprint_deleted: 'Fingerprint deleted. The consent record is kept.',
 };
+
+Object.assign(NOTICES, MESSAGE_NOTICES);
 
 export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   const app = Fastify({
@@ -188,6 +194,7 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   app.register(adminRoutes);
   app.register(checkinRoutes);
   app.register(biometricRoutes);
+  app.register(messageRoutes);
 
   app.setNotFoundHandler((req, reply) => {
     reply.code(404).page({
@@ -222,6 +229,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sweep = () => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(nowStamp());
   sweep();
   setInterval(sweep, 3600_000).unref();
+  // Daily backup and WhatsApp reminders, while the app is running.
+  startScheduler(db, { log: (m) => app.log.info(m) });
   app.listen({ host, port }).then(() => {
     console.log(`SR Fitness is running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
   });

@@ -24,6 +24,11 @@ export default async function dashboardRoutes(app) {
       JOIN members m ON m.member_id = b.member_id WHERE b.balance > 0 AND m.status = 'active'`).get();
     const att = db.prepare(`SELECT count(*) n, count(DISTINCT member_id) u FROM attendances WHERE check_in >= ? AND check_in < ?`).get(t, addDays(t, 1));
     const lastActivity = db.prepare(`SELECT max(x) t FROM (SELECT max(check_in) x FROM attendances UNION ALL SELECT max(paid_at) FROM payments)`).get().t;
+    const lastBackup = db.prepare(`SELECT finished_at FROM job_runs WHERE job = 'backup' AND ok = 1 ORDER BY id DESC LIMIT 1`).get()?.finished_at ?? null;
+    const lastBackupRun = db.prepare(`SELECT ok, detail FROM job_runs WHERE job = 'backup' AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1`).get();
+    const backupDays = lastBackup ? daysBetween(lastBackup.slice(0, 10), t) : null;
+    const toSend = db.prepare(`SELECT count(*) n FROM messages WHERE status = 'pending' AND channel = 'click'`).get().n;
+    const failedMsgs = db.prepare(`SELECT count(*) n FROM messages WHERE status = 'failed'`).get().n;
     const staleDays = lastActivity ? daysBetween(lastActivity.slice(0, 10), t) : null;
 
     const recentPayments = db.prepare(`SELECT p.*, m.name FROM payments p JOIN members m USING (member_id) ORDER BY p.paid_at DESC, p.id DESC LIMIT 8`).all();
@@ -47,6 +52,9 @@ export default async function dashboardRoutes(app) {
       title: 'Dashboard', active: 'dashboard',
       actions: html`<a class="btn btn-primary" href="/members/new">Register member</a>`,
       body: html`
+        ${req.user.role === 'owner' && (lastBackupRun && !lastBackupRun.ok) ? html`<div class="notice notice-error" role="alert"><strong>The last backup failed:</strong> ${lastBackupRun.detail} <a href="/backups">Backups</a></div>`
+          : req.user.role === 'owner' && (backupDays === null || backupDays > 2) ? html`<div class="notice notice-warn" role="status"><strong>${backupDays === null ? 'No backup has been made yet.' : `No backup for ${backupDays} days.`}</strong> <a href="/backups">Back up now</a></div>` : ''}
+        ${toSend || failedMsgs ? html`<div class="notice notice-info" role="status">${toSend ? html`<strong>${toSend} WhatsApp message${toSend === 1 ? '' : 's'} to send.</strong> ` : ''}${failedMsgs ? html`${failedMsgs} failed. ` : ''}<a href="/messages">Open WhatsApp messages</a></div>` : ''}
         ${staleDays !== null && staleDays > 3 ? html`<div class="notice notice-warn" role="status">
           <strong>No check-ins or payments recorded for ${staleDays} days</strong> (last activity ${displayDateTime(lastActivity)}).
           If the gym has been recording visits or payments somewhere else, import the latest data before relying on “today” and “active” figures.</div>` : ''}

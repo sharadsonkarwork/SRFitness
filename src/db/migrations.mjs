@@ -411,6 +411,67 @@ export const migrations = [
         .run('12/2C, HIG Main Rd, Jagjiwan Ram Nagar, LIG Colony, Indore, Madhya Pradesh 452011');
     },
   },
+  {
+    version: 6,
+    name: 'WhatsApp messages, opt-in requests and scheduled jobs',
+    up(db) {
+      db.exec(`
+        ALTER TABLE members ADD COLUMN whatsapp_opt_in_requested_at TEXT;
+
+        -- Every message the app prepared. Status says only what is actually known:
+        -- 'accepted' means WhatsApp took it, not that the member received it.
+        CREATE TABLE messages (
+          id           INTEGER PRIMARY KEY,
+          member_id    TEXT NOT NULL REFERENCES members(member_id) ON DELETE CASCADE ON UPDATE CASCADE,
+          kind         TEXT NOT NULL CHECK (kind IN ('opt_in','expiring','expired','due')),
+          dedupe_key   TEXT NOT NULL UNIQUE,
+          phone        TEXT NOT NULL,
+          body         TEXT NOT NULL,
+          channel      TEXT NOT NULL CHECK (channel IN ('click','cloud_api','test')),
+          status       TEXT NOT NULL CHECK (status IN ('pending','sent_by_staff','accepted','failed','skipped','test')),
+          provider_id  TEXT,
+          error        TEXT,
+          created_at   TEXT NOT NULL,
+          updated_at   TEXT NOT NULL,
+          sent_at      TEXT,
+          user_id      INTEGER REFERENCES users(id)
+        );
+        CREATE INDEX idx_messages_status ON messages(status, created_at);
+        CREATE INDEX idx_messages_member ON messages(member_id, created_at);
+
+        CREATE TABLE job_runs (
+          id          INTEGER PRIMARY KEY,
+          job         TEXT NOT NULL,
+          started_at  TEXT NOT NULL,
+          finished_at TEXT,
+          ok          INTEGER,
+          detail      TEXT
+        );
+        CREATE INDEX idx_job_runs ON job_runs(job, started_at);
+      `);
+      const set = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+      for (const [k, v] of Object.entries({
+        whatsapp_mode: 'off',               // off | click | cloud_api | test
+        reminder_days_before: '3',
+        reminder_days_after: '2',
+        reminder_due: 'on',
+        reminder_hour: '9',
+        wa_phone_number_id: '',
+        wa_api_version: 'v21.0',
+        wa_template_lang: 'en',
+        wa_template_expiring: 'membership_expiring',
+        wa_template_expired: 'membership_expired',
+        wa_template_due: 'payment_due',
+        msg_opt_in: 'Hello {name}, this is {gym}. Can we send you WhatsApp reminders before your membership ends and when a payment is due? Reply YES to agree or NO if you’d rather not. We won’t ask again.',
+        msg_expiring: 'Hello {name}, your {gym} membership ends on {expiry}. Renew at the front desk to keep training without a break. Reply STOP to stop these reminders.',
+        msg_expired: 'Hello {name}, your {gym} membership ended on {expiry}. We’d love to see you back: renew at the front desk. Reply STOP to stop these reminders.',
+        msg_due: 'Hello {name}, {amount} is still due on your {gym} membership. Please pay at the front desk. Reply STOP to stop these reminders.',
+        backup_hour: '22',
+        backup_keep_days: '30',
+        backup_extra_dir: '',
+      })) set.run(k, v);
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations.at(-1).version;

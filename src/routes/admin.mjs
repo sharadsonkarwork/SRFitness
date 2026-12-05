@@ -6,6 +6,10 @@ import { hashPassword, passwordProblem } from '../lib/auth.mjs';
 import { getSettings, setSetting } from '../lib/settings.mjs';
 import { csrfField, errorSummary, field, badge, pagination, emptyState } from '../views/layout.mjs';
 import { FingerprintError, providerFor } from '../lib/fingerprint.mjs';
+import { getToken, saveToken } from '../lib/whatsapp.mjs';
+import { listBackups, runBackup, lastRun, backupDirFor } from '../lib/jobs.mjs';
+import { existsSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
 import { userErrors } from './auth.mjs';
 
 const ISSUE_LABELS = {
@@ -24,7 +28,7 @@ const ISSUE_LABELS = {
 
 export default async function adminRoutes(app) {
   const { db } = app;
-  const ownerPaths = ['/staff', '/settings', '/data-issues', '/audit'];
+  const ownerPaths = ['/staff', '/settings', '/data-issues', '/audit', '/backups'];
   app.addHook('preHandler', async (req, reply) => {
     if (ownerPaths.some((p) => req.url.startsWith(p))) return app.requireOwner(req, reply);
   });
@@ -120,6 +124,7 @@ export default async function adminRoutes(app) {
 
   // ----- Settings and plans ---------------------------------------------------------
   const settingsPage = (req, v, errors = {}) => {
+    const hasToken = Boolean(getToken());
     const plans = db.prepare('SELECT * FROM plans ORDER BY active DESC, sort, id').all();
     return html`${errorSummary(errors)}
       <form method="post" action="/settings" class="panel" novalidate>${csrfField(req)}
@@ -162,6 +167,51 @@ export default async function adminRoutes(app) {
           ${field({ name: 'fingerprint_timeout_s', label: 'Wait for a finger (seconds)', type: 'number', value: v.fingerprint_timeout_s ?? Math.round((Number(v.fingerprint_timeout_ms) || 10000) / 1000), error: errors.fingerprint_timeout_s, required: true, attrs: { min: 3, max: 30 } })}
         </div>
         <p><a href="/settings/fingerprint-test">Check the scanner connection</a> (save first if you changed anything).</p>
+
+        <h2 id="whatsapp">WhatsApp reminders</h2>
+        <fieldset class="${errors.whatsapp_mode ? 'has-error' : ''}" id="f-whatsapp_mode">
+          <legend>How messages are sent</legend>
+          ${errors.whatsapp_mode ? html`<p class="field-error"><span aria-hidden="true">!</span> ${errors.whatsapp_mode}</p>` : ''}
+          <div class="radio-cards">
+            ${[['off', 'Off', 'No messages are prepared.'],
+               ['click', 'Click to send', 'Free. Staff open each message in the gym’s WhatsApp and send it.'],
+               ['cloud_api', 'WhatsApp Cloud API', 'Automatic. Needs a Meta business account and approved templates (Meta charges per message).'],
+               ['test', 'Test mode', 'Messages are prepared but never sent.']].map(([value, label, hint]) => html`
+              <label class="radio-card"><input type="radio" name="whatsapp_mode" value="${value}" ${(v.whatsapp_mode || 'off') === value ? raw('checked') : ''}>
+                <span><strong>${label}</strong><span class="hint">${hint}</span></span></label>`)}
+          </div>
+        </fieldset>
+        <p class="hint">Only members recorded as agreeing get reminders. Permission requests are always sent from the gym’s own WhatsApp, once per member. See docs/whatsapp.md.</p>
+        <div class="form-grid">
+          ${field({ name: 'reminder_days_before', label: 'Remind this many days before expiry', type: 'number', value: v.reminder_days_before, error: errors.reminder_days_before, required: true, attrs: { min: 0, max: 30 }, hint: '0 turns this reminder off.' })}
+          ${field({ name: 'reminder_days_after', label: 'Remind this many days after expiry', type: 'number', value: v.reminder_days_after, error: errors.reminder_days_after, required: true, attrs: { min: 0, max: 30 }, hint: '0 turns this reminder off.' })}
+          ${field({ name: 'reminder_hour', label: 'Prepare reminders after (hour, 0–23)', type: 'number', value: v.reminder_hour, error: errors.reminder_hour, required: true, attrs: { min: 0, max: 23 } })}
+        </div>
+        ${field({ name: 'reminder_due', label: 'Remind members who owe money (once per amount owed)', type: 'checkbox', value: v.reminder_due === 'on' })}
+        <p class="hint">In the messages below you can use {name}, {gym}, {expiry} and {amount}. Keep “Reply STOP” in reminders.</p>
+        ${field({ name: 'msg_opt_in', label: 'Permission request (sent once)', type: 'textarea', value: v.msg_opt_in, error: errors.msg_opt_in, required: true, wide: true })}
+        ${field({ name: 'msg_expiring', label: 'Expiring soon', type: 'textarea', value: v.msg_expiring, error: errors.msg_expiring, required: true, wide: true })}
+        ${field({ name: 'msg_expired', label: 'Expired', type: 'textarea', value: v.msg_expired, error: errors.msg_expired, required: true, wide: true })}
+        ${field({ name: 'msg_due', label: 'Payment due', type: 'textarea', value: v.msg_due, error: errors.msg_due, required: true, wide: true })}
+        <h3>Cloud API (only if you use it)</h3>
+        <p class="hint">With the Cloud API, WhatsApp sends your approved templates, not the texts above. Template parameters are listed in docs/whatsapp.md.</p>
+        <div class="form-grid">
+          ${field({ name: 'wa_phone_number_id', label: 'Phone number ID', value: v.wa_phone_number_id, error: errors.wa_phone_number_id, hint: 'From Meta’s WhatsApp Manager.' })}
+          ${field({ name: 'wa_token', label: hasToken ? 'Access token (saved; leave blank to keep)' : 'Access token', type: 'password', value: '', error: errors.wa_token, attrs: { autocomplete: 'off' }, hint: 'Stored in a file on this PC, never shown again.' })}
+          ${field({ name: 'wa_api_version', label: 'API version', value: v.wa_api_version, error: errors.wa_api_version, required: true })}
+          ${field({ name: 'wa_template_lang', label: 'Template language code', value: v.wa_template_lang, error: errors.wa_template_lang, required: true })}
+          ${field({ name: 'wa_template_expiring', label: 'Template: expiring soon', value: v.wa_template_expiring, error: errors.wa_template_expiring, required: true })}
+          ${field({ name: 'wa_template_expired', label: 'Template: expired', value: v.wa_template_expired, error: errors.wa_template_expired, required: true })}
+          ${field({ name: 'wa_template_due', label: 'Template: payment due', value: v.wa_template_due, error: errors.wa_template_due, required: true })}
+        </div>
+        ${hasToken ? field({ name: 'wa_token_remove', label: 'Delete the saved access token', type: 'checkbox', value: false }) : ''}
+
+        <h2 id="backups">Backups</h2>
+        <div class="form-grid">
+          ${field({ name: 'backup_hour', label: 'Daily backup after (hour, 0–23)', type: 'number', value: v.backup_hour, error: errors.backup_hour, required: true, attrs: { min: 0, max: 23 }, hint: 'If the PC was off, a backup is made as soon as the app starts.' })}
+          ${field({ name: 'backup_keep_days', label: 'Keep daily backups for (days)', type: 'number', value: v.backup_keep_days, error: errors.backup_keep_days, required: true, attrs: { min: 3, max: 365 } })}
+        </div>
+        ${field({ name: 'backup_extra_dir', label: 'Also copy each backup to this folder', value: v.backup_extra_dir, error: errors.backup_extra_dir, wide: true, hint: 'For example a USB drive (E:\\SRFitness-backups) or a Google Drive or OneDrive folder. It must already exist.' })}
         <div class="btn-row"><button class="btn btn-primary" type="submit">Save settings</button></div>
       </form>
       <section class="panel" aria-labelledby="h-plans">
@@ -178,6 +228,39 @@ export default async function adminRoutes(app) {
       </section>
       <section class="panel"><h2>Records</h2><p><a href="/audit">Change history</a>: who changed what, and when.</p></section>`;
   };
+
+  app.get('/backups', async (req, reply) => {
+    const files = listBackups(db);
+    const runs = db.prepare(`SELECT * FROM job_runs WHERE job = 'backup' ORDER BY id DESC LIMIT 10`).all();
+    const last = lastRun(db, 'backup', { okOnly: true });
+    const kb = (n) => `${count(Math.round(n / 1024))} KB`;
+    return reply.page({
+      title: 'Backups', active: 'backups',
+      actions: html`<form method="post" action="/backups">${csrfField(req)}<button class="btn btn-primary" type="submit">Back up now</button></form>`,
+      body: html`
+        <p>A full copy of the database is made every day after ${Number(req.settings.backup_hour) || 22}:00 while the app is running, checked, and kept for ${Number(req.settings.backup_keep_days) || 30} days.
+          ${req.settings.backup_extra_dir ? html`Each copy also goes to <span class="mono">${req.settings.backup_extra_dir}</span>.` : html`<a href="/settings#backups">Add a second folder</a> (a USB drive or cloud folder) so a copy is kept off this PC.`}</p>
+        <p>Last good backup: <strong>${last ? displayDateTime(last.finished_at) : 'none yet'}</strong>.</p>
+        <p>Backups are in <span class="mono">${backupDirFor(db)}</span> on this PC. They can’t be downloaded through the browser, so the database never leaves the PC by accident. To restore one, see “Restoring a backup” in the README.</p>
+        <p class="hint">Fingerprints in a backup can only be read with <span class="mono">data\\biometric.key</span>. Keep a copy of that key somewhere separate.</p>
+        <section class="panel" aria-labelledby="h-runs"><h2 id="h-runs">Recent backup runs</h2>
+          ${runs.length ? html`<div class="table-wrap"><table class="table-responsive">
+            <thead><tr><th scope="col">When</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead>
+            <tbody>${runs.map((r) => html`<tr><td data-label="When" class="nowrap">${displayDateTime(r.started_at)}</td>
+              <td data-label="Result">${r.ok ? html`<span class="badge badge-ok">OK</span>` : r.finished_at ? html`<span class="badge badge-bad">Failed</span>` : html`<span class="badge badge-muted">Running</span>`}</td>
+              <td data-label="Detail">${r.detail ?? ''}</td></tr>`)}</tbody></table></div>` : html`<p>No backups yet.</p>`}
+        </section>
+        <section class="panel" aria-labelledby="h-files"><h2 id="h-files">Saved copies (${files.length})</h2>
+          ${files.length ? html`<ul class="plain-list">${files.slice(0, 40).map((f) => html`<li><span class="mono">${f.name}</span> <span class="muted">${kb(f.size)}</span></li>`)}</ul>` : html`<p>None yet.</p>`}
+        </section>`,
+    });
+  });
+
+  app.post('/backups', async (req, reply) => {
+    const r = runBackup(db, req.settings);
+    audit(db, { userId: req.user.id, action: 'backup_now', entity: 'backup', details: { ok: r.ok } });
+    return reply.redirect(`/backups?n=${r.ok ? 'backup_done' : 'backup_failed'}`);
+  });
 
   app.get('/settings/fingerprint-test', async (req, reply) => {
     const provider = providerFor(req.settings);
@@ -203,7 +286,7 @@ export default async function adminRoutes(app) {
 
   app.post('/settings', async (req, reply) => {
     const v = { ...req.body, salary_module: req.body.salary_module ? 'on' : 'off',
-      announce: req.body.announce ? 'on' : 'off', announce_name: req.body.announce_name ? 'on' : 'off' };
+      announce: req.body.announce ? 'on' : 'off', announce_name: req.body.announce_name ? 'on' : 'off', reminder_due: req.body.reminder_due ? 'on' : 'off' };
     const errors = {};
     for (const k of ['gym_name', 'gym_phone', 'gym_gstin', 'gym_address']) v[k] = String(v[k] ?? '').trim();
     if (!v.gym_name || v.gym_name.length > 80) errors.gym_name = 'Enter the gym name (80 characters or fewer).';
@@ -222,10 +305,38 @@ export default async function adminRoutes(app) {
     const secs = Number(v.fingerprint_timeout_s);
     if (!Number.isInteger(secs) || secs < 3 || secs > 30) errors.fingerprint_timeout_s = 'Enter a number of seconds from 3 to 30.';
     else v.fingerprint_timeout_ms = String(secs * 1000);
+    if (!['off', 'click', 'cloud_api', 'test'].includes(v.whatsapp_mode)) errors.whatsapp_mode = 'Choose how messages are sent.';
+    const intIn = (k, lo, hi, msg) => { const n = Number(v[k]); if (!Number.isInteger(n) || n < lo || n > hi) errors[k] = msg; };
+    intIn('reminder_days_before', 0, 30, 'Enter a number of days from 0 to 30.');
+    intIn('reminder_days_after', 0, 30, 'Enter a number of days from 0 to 30.');
+    intIn('reminder_hour', 0, 23, 'Enter an hour from 0 to 23.');
+    intIn('backup_hour', 0, 23, 'Enter an hour from 0 to 23.');
+    intIn('backup_keep_days', 3, 365, 'Enter a number of days from 3 to 365.');
+    for (const k of ['msg_opt_in', 'msg_expiring', 'msg_expired', 'msg_due']) {
+      v[k] = String(v[k] ?? '').trim();
+      const bad = [...v[k].matchAll(/\{([^}]*)\}/g)].map((x) => x[1]).filter((x) => !['name', 'gym', 'expiry', 'amount'].includes(x));
+      if (!v[k] || v[k].length > 600) errors[k] = 'Write the message (600 characters or fewer).';
+      else if (bad.length) errors[k] = `Unknown placeholder {${bad[0]}}. Use {name}, {gym}, {expiry} or {amount}.`;
+    }
+    for (const k of ['wa_phone_number_id', 'wa_api_version', 'wa_template_lang', 'wa_template_expiring', 'wa_template_expired', 'wa_template_due', 'backup_extra_dir']) v[k] = String(v[k] ?? '').trim();
+    if (v.wa_phone_number_id && !/^\d{5,20}$/.test(v.wa_phone_number_id)) errors.wa_phone_number_id = 'The phone number ID is digits only.';
+    if (!/^v\d{1,2}\.\d$/.test(v.wa_api_version)) errors.wa_api_version = 'Like v21.0';
+    if (!/^[a-z]{2,3}(_[A-Z]{2})?$/.test(v.wa_template_lang)) errors.wa_template_lang = 'A language code like en, en_US or hi.';
+    for (const k of ['wa_template_expiring', 'wa_template_expired', 'wa_template_due']) if (!/^[a-z0-9_]{1,512}$/.test(v[k])) errors[k] = 'Template names use lower-case letters, numbers and _.';
+    const token = String(req.body.wa_token ?? '').trim();
+    if (token && !/^[A-Za-z0-9_\-.]{20,1000}$/.test(token)) errors.wa_token = 'That doesn’t look like a Meta access token.';
+    if (v.whatsapp_mode === 'cloud_api' && !errors.wa_phone_number_id && !v.wa_phone_number_id) errors.wa_phone_number_id = 'Needed for the Cloud API.';
+    if (v.whatsapp_mode === 'cloud_api' && !token && !getToken()) errors.wa_token = 'Needed for the Cloud API.';
+    if (v.backup_extra_dir && !(isAbsolute(v.backup_extra_dir) && existsSync(v.backup_extra_dir))) errors.backup_extra_dir = 'Folder not found. Create it first, and use the full path.';
     if (Object.keys(errors).length) return reply.code(422).page({ title: 'Settings', active: 'settings', body: settingsPage(req, v, errors) });
+    if (token) saveToken(token);
+    else if (req.body.wa_token_remove) saveToken(null);
     const before = getSettings(db);
     const keys = ['gym_name', 'gym_phone', 'gym_gstin', 'gym_address', 'expiring_soon_days', 'salary_module',
-      'duplicate_checkin_minutes', 'announce', 'announce_name', 'fingerprint_mode', 'mfs100_url', 'fingerprint_quality', 'fingerprint_timeout_ms'];
+      'duplicate_checkin_minutes', 'announce', 'announce_name', 'fingerprint_mode', 'mfs100_url', 'fingerprint_quality', 'fingerprint_timeout_ms',
+      'whatsapp_mode', 'reminder_days_before', 'reminder_days_after', 'reminder_hour', 'reminder_due', 'msg_opt_in', 'msg_expiring', 'msg_expired', 'msg_due',
+      'wa_phone_number_id', 'wa_api_version', 'wa_template_lang', 'wa_template_expiring', 'wa_template_expired', 'wa_template_due',
+      'backup_hour', 'backup_keep_days', 'backup_extra_dir'];
     db.transaction(() => {
       for (const k of keys) setSetting(db, k, k === 'gym_gstin' ? v[k].toUpperCase() : String(v[k]));
       audit(db, { userId: req.user.id, action: 'edit_settings', entity: 'settings', details: { before: Object.fromEntries(keys.map((k) => [k, before[k]])), after: Object.fromEntries(keys.map((k) => [k, v[k]])) } });

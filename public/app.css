@@ -253,6 +253,14 @@ details.data-table summary { cursor: pointer; font-size: var(--fs-sm); color: va
 .inline-details summary { cursor: pointer; color: var(--accent); min-height: var(--target); display: flex; align-items: center; }
 .inline-details[open] { min-width: 16rem; }
 
+/* ----- WhatsApp and backups ----- */
+.msg-body { max-width: 32rem; white-space: pre-wrap; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.msg-actions form { margin: 0; }
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: var(--sp-1) 0; border-top: 1px solid var(--border); }
+dd .btn-row { margin-top: var(--sp-2); }
+
 @media (max-width: 900px) {
   /* One column: the result sits right under the scan box. */
   .desk { grid-template-columns: minmax(0, 1fr); }

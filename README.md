@@ -9,7 +9,7 @@ payments, receipts, a check-in desk (QR and fingerprint) and attendance, built o
 | 1. Database audit and migration | Done: see [docs/phase-1-findings.md](docs/phase-1-findings.md) |
 | 2. Core: sign-in and roles, dashboard, members, trainers, renewals, payments, receipts | Done |
 | 3. Check-in desk: QR, search, Mantra MFS100 fingerprint, spoken results, attendance reports | Built and tested in software. **Fingerprint not yet tested on the gym’s scanner**: see [docs/fingerprint.md](docs/fingerprint.md) |
-| 4. WhatsApp reminders | Not started |
+| 4. WhatsApp reminders and opt-in, daily backups | Built and tested in software. Click-to-send works now; **the Cloud API hasn’t sent a real message yet**: see [docs/whatsapp.md](docs/whatsapp.md) |
 | 5. QA on the gym PC | Not started |
 
 > **Privacy.** This repository is public. Never commit `gym.db`, anything in
@@ -43,6 +43,12 @@ payments, receipts, a check-in desk (QR and fingerprint) and attendance, built o
 
 6. Open **http://localhost:3000** on the same PC. The first visit asks you to
    create the owner account; this only works on the PC itself.
+
+7. **Start it automatically** (recommended, so backups and reminders run):
+   double-clicking `scripts\start-windows.bat` starts the app and opens the
+   check-in desk. To run it at every sign-in, press Win + R, type
+   `shell:startup`, and put a shortcut to that file in the folder that opens.
+   Keep the black window open (minimise it); closing it stops the app.
 
 ### Switch-over day
 
@@ -81,6 +87,12 @@ would be lost.
   needs the member’s consent; QR stays available to everyone.
 - **Attendance → Access log** lists every attempt, including people turned
   away and scanner problems.
+- **WhatsApp** (menu): reminders before and after expiry and for money owed,
+  only to members who agreed. With click-to-send, press **Open in WhatsApp**,
+  send, then **Mark as sent**. To collect agreement, use **Ask members for
+  permission** (each member is asked once) and record their YES/NO reply. If
+  a member replies STOP, press **Record: stop reminders** on their profile.
+  Details: [docs/whatsapp.md](docs/whatsapp.md).
 
 ## Roles
 
@@ -89,23 +101,41 @@ would be lost.
 | Register, edit, renew members; take payments; print receipts | ✓ | ✓ |
 | Archive members, reissue QR codes | ✓ | ✓ |
 | Check-in desk, expired-member override with reason, fingerprint enrolment and deletion | ✓ | ✓ |
+| WhatsApp messages: prepare, send, record replies | ✓ | ✓ |
 | Correct expiry dates, renewal start date override | ✓ | |
 | Reverse payments, refunds, permanent delete | ✓ | |
-| Trainers, staff accounts, settings (including fingerprint and announcements) and plans, data review, CSV exports, change history | ✓ | |
+| Trainers, staff accounts, backups, settings (fingerprint, announcements, WhatsApp) and plans, data review, CSV exports, change history | ✓ | |
 
 Every change is recorded in **Settings → Change history**.
 
 ## Backups
 
-Until scheduled backups arrive in Phase 4, copy the `data` folder to a USB
-drive at least weekly, ideally with the app stopped. To restore, stop the
-app and put the copied `data\srfitness.db` back. Earlier copies made by the
-import are kept in `data\backups`. When a new version of the app changes the
-database, it saves a full copy in `data\backups` before changing anything.
+- **Automatic:** every day after 22:00 (setting), while the app is running,
+  a full copy of the database is saved in `data\backups\daily`, checked, and
+  kept for 30 days. If the PC was off, a copy is made soon after the app
+  starts. The dashboard warns the owner if there’s been no backup for two
+  days, or if one failed.
+- **Off the PC:** in **Settings → Backups**, give a second folder: a USB
+  drive or a Google Drive or OneDrive folder. Each copy goes there too. A
+  backup that only lives on the same PC doesn’t protect against a dead disk
+  or theft.
+- **Now:** **Backups → Back up now** (owner).
+- `data\biometric.key` unlocks the stored fingerprints, and
+  `data\whatsapp.token` holds the WhatsApp Cloud API key. Keep a copy of
+  `biometric.key` **separately** from database backups (for example on a
+  different USB drive). If it is lost, nothing else is affected: members just
+  enrol their finger again.
+- When a new version of the app changes the database, it saves a full copy in
+  `data\backups` before changing anything.
 
-`data\biometric.key` unlocks the stored fingerprints. Keep a copy of it
-**separately** from database backups (for example on a different USB drive).
-If it is lost, nothing else is affected: members just enrol their finger again.
+### Restoring a backup
+
+1. Close the app (close its black window).
+2. Rename `data\srfitness.db` to `srfitness.db.broken`, and delete
+   `srfitness.db-wal` and `srfitness.db-shm` if present.
+3. Copy the backup you want, for example
+   `data\backups\daily\srfitness-2026-12-05-22-05.db`, to `data\srfitness.db`.
+4. Start the app. Anything entered after that backup was made is not in it.
 
 ## Troubleshooting
 
@@ -122,7 +152,7 @@ If it is lost, nothing else is affected: members just enrol their finger again.
 ## For developers
 
 ```bash
-npm test                         # 47 tests: rules, import, HTTP flows, check-in, fingerprint
+npm test                         # 56 tests: rules, import, HTTP, check-in, fingerprint, WhatsApp, backups
 npm run upgrade                  # back up, then apply new migrations (also done on start)
 npm run audit-db -- path/to/gym.db   # read-only audit report into data/reports/
 npm run dev                      # restart on file changes
@@ -132,4 +162,4 @@ Node 22, Fastify, better-sqlite3, server-rendered HTML with a small
 progressive-enhancement script; every form works without JavaScript.
 Times are IST (Asia/Kolkata), stored in the old system's format.
 Money is whole rupees. Accessibility target: WCAG 2.2 AA (axe-core checked on
-31 pages, zero violations).
+35 pages, zero violations).

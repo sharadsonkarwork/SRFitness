@@ -97,4 +97,10 @@ export const SETTINGS_FORM = {
   gym_name: 'SR Fitness', gym_phone: '', gym_gstin: '', gym_address: '', expiring_soon_days: '7',
   duplicate_checkin_minutes: '10', announce: '1', fingerprint_mode: 'off', mfs100_url: 'http://127.0.0.1:8004/mfs100/',
   fingerprint_quality: '60', fingerprint_timeout_s: '10',
+  whatsapp_mode: 'off', reminder_days_before: '3', reminder_days_after: '2', reminder_hour: '9', reminder_due: '1',
+  msg_opt_in: 'Hello {name}, this is {gym}. Reply YES or NO.', msg_expiring: 'Hello {name}, ends {expiry}. Reply STOP to stop.',
+  msg_expired: 'Hello {name}, ended {expiry}. Reply STOP to stop.', msg_due: 'Hello {name}, {amount} due at {gym}. Reply STOP to stop.',
+  wa_phone_number_id: '', wa_api_version: 'v21.0', wa_template_lang: 'en',
+  wa_template_expiring: 'membership_expiring', wa_template_expired: 'membership_expired', wa_template_due: 'payment_due',
+  backup_hour: '22', backup_keep_days: '30', backup_extra_dir: '',
 };
