@@ -5,6 +5,7 @@ import { audit } from '../lib/audit.mjs';
 import { hashPassword, passwordProblem } from '../lib/auth.mjs';
 import { getSettings, setSetting } from '../lib/settings.mjs';
 import { csrfField, errorSummary, field, badge, pagination, emptyState } from '../views/layout.mjs';
+import { FingerprintError, providerFor } from '../lib/fingerprint.mjs';
 import { userErrors } from './auth.mjs';
 
 const ISSUE_LABELS = {
@@ -135,6 +136,32 @@ export default async function adminRoutes(app) {
         </div>
         <p class="hint">Renewals: the new period starts the day after the current expiry, whether early or late. Owners can set a different start date on a renewal, with a reason.</p>
         ${field({ name: 'salary_module', label: 'Track trainer salary payments', type: 'checkbox', value: v.salary_module === 'on' })}
+
+        <h2 id="checkin-settings">Check-in desk</h2>
+        <div class="form-grid">
+          ${field({ name: 'duplicate_checkin_minutes', label: 'Ignore repeat check-ins within (minutes)', type: 'number', value: v.duplicate_checkin_minutes, error: errors.duplicate_checkin_minutes, required: true, attrs: { min: 1, max: 240 }, hint: 'A second scan in this time still opens with “Access granted” but isn’t counted as another visit.' })}
+        </div>
+        ${field({ name: 'announce', label: 'Speak the result aloud (“Access granted”, “Access denied”, “Membership expired”)', type: 'checkbox', value: v.announce === 'on' })}
+        ${field({ name: 'announce_name', label: 'Also say the member’s first name when access is granted', type: 'checkbox', value: v.announce_name === 'on', hint: 'Others nearby will hear it. Leave off if members prefer privacy.' })}
+
+        <h2 id="fingerprint">Fingerprint scanner</h2>
+        <fieldset class="${errors.fingerprint_mode ? 'has-error' : ''}" id="f-fingerprint_mode">
+          <legend>Fingerprint check-in</legend>
+          ${errors.fingerprint_mode ? html`<p class="field-error"><span aria-hidden="true">!</span> ${errors.fingerprint_mode}</p>` : ''}
+          <div class="radio-cards">
+            ${[['off', 'Off', 'Members use QR codes or name search.'],
+               ['mantra', 'Mantra MFS100', 'Uses the Mantra MFS100 Client Service on this PC. Not the RD Service; no Aadhaar.'],
+               ['test', 'Test mode', 'No scanner. For trying the screens; nothing counts as attendance.']].map(([value, label, hint]) => html`
+              <label class="radio-card"><input type="radio" name="fingerprint_mode" value="${value}" ${v.fingerprint_mode === value ? raw('checked') : ''}>
+                <span><strong>${label}</strong><span class="hint">${hint}</span></span></label>`)}
+          </div>
+        </fieldset>
+        <div class="form-grid">
+          ${field({ name: 'mfs100_url', label: 'Client Service address', value: v.mfs100_url, error: errors.mfs100_url, required: true, hint: 'Normally http://127.0.0.1:8004/mfs100/' })}
+          ${field({ name: 'fingerprint_quality', label: 'Minimum scan quality (1–100)', type: 'number', value: v.fingerprint_quality, error: errors.fingerprint_quality, required: true, attrs: { min: 1, max: 100 } })}
+          ${field({ name: 'fingerprint_timeout_s', label: 'Wait for a finger (seconds)', type: 'number', value: v.fingerprint_timeout_s ?? Math.round((Number(v.fingerprint_timeout_ms) || 10000) / 1000), error: errors.fingerprint_timeout_s, required: true, attrs: { min: 3, max: 30 } })}
+        </div>
+        <p><a href="/settings/fingerprint-test">Check the scanner connection</a> (save first if you changed anything).</p>
         <div class="btn-row"><button class="btn btn-primary" type="submit">Save settings</button></div>
       </form>
       <section class="panel" aria-labelledby="h-plans">
@@ -152,10 +179,31 @@ export default async function adminRoutes(app) {
       <section class="panel"><h2>Records</h2><p><a href="/audit">Change history</a>: who changed what, and when.</p></section>`;
   };
 
+  app.get('/settings/fingerprint-test', async (req, reply) => {
+    const provider = providerFor(req.settings);
+    let notice;
+    if (!provider) notice = { kind: 'info', text: 'Fingerprint check-in is off, so there is nothing to test.' };
+    else {
+      try {
+        const info = await provider.info();
+        notice = provider.test ? { kind: 'warn', text: 'Test mode is on: no scanner is used.' }
+          : { kind: 'success', text: `Connected to the Mantra Client Service. Scanner found${info.model ? `: ${info.make ?? ''} ${info.model}` : ''}.` };
+      } catch (e) {
+        if (!(e instanceof FingerprintError)) throw e;
+        notice = { kind: 'error', text: e.message };
+      }
+    }
+    return reply.page({ title: 'Scanner connection', active: 'settings', crumbs: [{ href: '/settings', label: 'Settings' }], notice,
+      body: html`<p>Checked ${req.settings.fingerprint_mode === 'mantra' ? html`<span class="mono">${req.settings.mfs100_url}</span>` : 'the current setting'} just now.</p>
+        <p class="hint">This only checks that the service answers and the scanner is plugged in. Enrol a finger and try a check-in to test the whole path.</p>
+        <div class="btn-row"><a class="btn" href="/settings/fingerprint-test">Check again</a><a class="btn btn-quiet" href="/settings#fingerprint">Back to settings</a></div>` });
+  });
+
   app.get('/settings', async (req, reply) => reply.page({ title: 'Settings', active: 'settings', body: settingsPage(req, getSettings(db)) }));
 
   app.post('/settings', async (req, reply) => {
-    const v = { ...req.body, salary_module: req.body.salary_module ? 'on' : 'off' };
+    const v = { ...req.body, salary_module: req.body.salary_module ? 'on' : 'off',
+      announce: req.body.announce ? 'on' : 'off', announce_name: req.body.announce_name ? 'on' : 'off' };
     const errors = {};
     for (const k of ['gym_name', 'gym_phone', 'gym_gstin', 'gym_address']) v[k] = String(v[k] ?? '').trim();
     if (!v.gym_name || v.gym_name.length > 80) errors.gym_name = 'Enter the gym name (80 characters or fewer).';
@@ -163,9 +211,21 @@ export default async function adminRoutes(app) {
     if (v.gym_address.length > 300) errors.gym_address = 'Use 300 characters or fewer.';
     const soon = Number(v.expiring_soon_days);
     if (!Number.isInteger(soon) || soon < 1 || soon > 60) errors.expiring_soon_days = 'Enter a number of days from 1 to 60.';
+    const dup = Number(v.duplicate_checkin_minutes);
+    if (!Number.isInteger(dup) || dup < 1 || dup > 240) errors.duplicate_checkin_minutes = 'Enter a number of minutes from 1 to 240.';
+    if (!['off', 'mantra', 'test'].includes(v.fingerprint_mode)) errors.fingerprint_mode = 'Choose how fingerprint check-in works.';
+    v.mfs100_url = String(v.mfs100_url ?? '').trim();
+    // Only this PC: the server must never be pointed at another machine.
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/[\w/.-]*$/.test(v.mfs100_url)) errors.mfs100_url = 'Use an address on this PC, like http://127.0.0.1:8004/mfs100/';
+    const q = Number(v.fingerprint_quality);
+    if (!Number.isInteger(q) || q < 1 || q > 100) errors.fingerprint_quality = 'Enter a number from 1 to 100.';
+    const secs = Number(v.fingerprint_timeout_s);
+    if (!Number.isInteger(secs) || secs < 3 || secs > 30) errors.fingerprint_timeout_s = 'Enter a number of seconds from 3 to 30.';
+    else v.fingerprint_timeout_ms = String(secs * 1000);
     if (Object.keys(errors).length) return reply.code(422).page({ title: 'Settings', active: 'settings', body: settingsPage(req, v, errors) });
     const before = getSettings(db);
-    const keys = ['gym_name', 'gym_phone', 'gym_gstin', 'gym_address', 'expiring_soon_days', 'salary_module'];
+    const keys = ['gym_name', 'gym_phone', 'gym_gstin', 'gym_address', 'expiring_soon_days', 'salary_module',
+      'duplicate_checkin_minutes', 'announce', 'announce_name', 'fingerprint_mode', 'mfs100_url', 'fingerprint_quality', 'fingerprint_timeout_ms'];
     db.transaction(() => {
       for (const k of keys) setSetting(db, k, k === 'gym_gstin' ? v[k].toUpperCase() : String(v[k]));
       audit(db, { userId: req.user.id, action: 'edit_settings', entity: 'settings', details: { before: Object.fromEntries(keys.map((k) => [k, before[k]])), after: Object.fromEntries(keys.map((k) => [k, v[k]])) } });

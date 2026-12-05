@@ -6,6 +6,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db/connection.mjs';
+import { upgradeDatabase } from './db/upgrade.mjs';
 import { newToken, sha256 } from './lib/auth.mjs';
 import { nowStamp } from './lib/dates.mjs';
 import { getSettings } from './lib/settings.mjs';
@@ -18,6 +19,8 @@ import paymentRoutes from './routes/payments.mjs';
 import attendanceRoutes from './routes/attendance.mjs';
 import trainerRoutes from './routes/trainers.mjs';
 import adminRoutes from './routes/admin.mjs';
+import checkinRoutes from './routes/checkin.mjs';
+import biometricRoutes from './routes/biometrics.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const SESSION_COOKIE = 'srf_sid';
@@ -49,6 +52,8 @@ export const NOTICES = {
   plan_saved: 'Plan saved.',
   issue_updated: 'Review item updated.',
   signed_out: 'You have signed out.',
+  fingerprint_enrolled: 'Fingerprint enrolled. The member can now check in with that finger.',
+  fingerprint_deleted: 'Fingerprint deleted. The consent record is kept.',
 };
 
 export function buildApp({ db, logger = false, secureCookies = false } = {}) {
@@ -75,7 +80,7 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   app.addHook('onSend', async (req, reply, payload) => {
     reply.header('Content-Security-Policy',
       "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; media-src 'self' blob:; " +
-      "connect-src 'self' https://localhost:8003 https://127.0.0.1:8003; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'");
+      "connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'");
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
     reply.header('X-Frame-Options', 'DENY');
@@ -181,6 +186,8 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   app.register(attendanceRoutes);
   app.register(trainerRoutes);
   app.register(adminRoutes);
+  app.register(checkinRoutes);
+  app.register(biometricRoutes);
 
   app.setNotFoundHandler((req, reply) => {
     reply.code(404).page({
@@ -208,6 +215,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dbPath = process.env.SRF_DB ?? resolve(ROOT, 'data/srfitness.db');
   const host = process.env.HOST ?? '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);
+  upgradeDatabase(dbPath);
   const db = openDb(dbPath);
   const app = buildApp({ db, logger: true, secureCookies: process.env.SECURE_COOKIES === '1' });
   // Expired sessions are removed at start and every hour.

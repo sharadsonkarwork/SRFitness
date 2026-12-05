@@ -13,6 +13,7 @@ import {
 } from '../lib/memberships.mjs';
 import { listMembers, memberCounts, memberBalance, MEMBER_FILTERS, MEMBER_SORTS } from '../lib/queries.mjs';
 import { csrfField, errorSummary, field, badge, pagination, emptyState } from '../views/layout.mjs';
+import { revokeAll } from './biometrics.mjs';
 import { csvResponse } from './util.mjs';
 
 export const PHOTO_DIR = resolve(process.env.SRF_PHOTOS ?? 'data/photos');
@@ -261,6 +262,7 @@ export default async function memberRoutes(app) {
     const payments = db.prepare(`SELECT p.*, (SELECT r.id FROM payments r WHERE r.reverses_payment_id = p.id) AS reversed_by
       FROM payments p WHERE p.member_id = ? ORDER BY p.paid_at DESC, p.id DESC`).all(m.member_id);
     const visits = db.prepare(`SELECT check_in FROM attendances WHERE member_id = ? ORDER BY check_in DESC LIMIT 10`).all(m.member_id);
+    const fingers = db.prepare('SELECT provider FROM biometric_enrollments WHERE member_id = ? AND revoked_at IS NULL').all(m.member_id);
     const visitStats = db.prepare(`SELECT count(*) n, sum(check_in >= ?) last30 FROM attendances WHERE member_id = ?`).get(addDays(today(), -30), m.member_id);
     const issues = owner ? db.prepare(`SELECT * FROM data_issues WHERE entity = 'member' AND entity_id = ? AND status = 'open'`).all(m.member_id) : [];
     const totalPaid = payments.reduce((s, p) => s + (p.amount ?? 0), 0);
@@ -301,7 +303,7 @@ export default async function memberRoutes(app) {
               <img class="qr" src="/members/${m.member_id}/qr.svg?v=${encodeURIComponent(m.qr_token)}" alt="QR code for ${displayName(m.name)}" width="180" height="180">
               <div>
                 <p><strong>QR code:</strong> active. Contains a random code only, no personal details.</p>
-                <p><strong>Fingerprint:</strong> not enrolled. Enrolment becomes available once the scanner is set up on the gym PC.</p>
+                <p><strong>Fingerprint:</strong> ${fingers.length ? `${fingers.length} finger${fingers.length > 1 ? 's' : ''} enrolled` : 'not enrolled'}${req.settings.fingerprint_mode === 'test' && fingers.some((f) => f.provider === 'test') ? ' (test)' : ''}. <a href="/members/${m.member_id}/fingerprint">${fingers.length ? 'Manage fingerprint' : 'Enrol fingerprint'}</a></p>
                 <div class="btn-row">
                   <a class="btn" href="/members/${m.member_id}/card">Print member card</a>
                   <form class="inline-form" method="post" action="/members/${m.member_id}/qr/reissue" data-confirm="Issue a new QR code? The member’s old card will stop working.">${csrfField(req)}<button class="btn" type="submit">Issue new QR code</button></form>
@@ -557,7 +559,7 @@ export default async function memberRoutes(app) {
   const archiveForm = (req, m, errors) => html`${errorSummary(errors)}
     <form method="post" action="/members/${m.member_id}/archive" class="panel narrow" novalidate>
       ${csrfField(req)}
-      <p>${displayName(m.name)} will be hidden from the active member list and can’t check in. Their ${count(db.prepare('SELECT count(*) n FROM payments WHERE member_id = ?').get(m.member_id).n)} payments and ${count(db.prepare('SELECT count(*) n FROM attendances WHERE member_id = ?').get(m.member_id).n)} visits are kept. You can restore them at any time.</p>
+      <p>${displayName(m.name)} will be hidden from the active member list and can’t check in. Their ${count(db.prepare('SELECT count(*) n FROM payments WHERE member_id = ?').get(m.member_id).n)} payments and ${count(db.prepare('SELECT count(*) n FROM attendances WHERE member_id = ?').get(m.member_id).n)} visits are kept. You can restore them at any time.${db.prepare('SELECT count(*) n FROM biometric_enrollments WHERE member_id = ? AND revoked_at IS NULL').get(m.member_id).n ? ' Their enrolled fingerprint will be deleted; they can enrol again if they return.' : ''}</p>
       ${field({ name: 'reason', label: 'Reason', error: errors.reason, required: true, hint: 'For example: moved away, asked to stop, duplicate registration.' })}
       <div class="btn-row"><button class="btn btn-danger" type="submit">Archive member</button><a class="btn btn-quiet" href="/members/${m.member_id}">Cancel</a></div>
     </form>`;
@@ -570,6 +572,7 @@ export default async function memberRoutes(app) {
     db.transaction(() => {
       db.prepare(`UPDATE members SET status = 'archived', archived_at = ?, archived_reason = ?, updated_at = ? WHERE member_id = ?`).run(nowStamp(), reason, nowStamp(), m.member_id);
       audit(db, { userId: req.user.id, action: 'archive_member', entity: 'member', entityId: m.member_id, details: { reason } });
+      revokeAll(db, { memberId: m.member_id, userId: req.user.id, reason: `Member archived: ${reason}`.slice(0, 200) });
     })();
     return reply.redirect(`/members/${m.member_id}?n=member_archived`);
   });

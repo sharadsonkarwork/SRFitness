@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshDb, addUser, appFor, Client } from './helpers.mjs';
+import { freshDb, addUser, appFor, Client, SETTINGS_FORM } from './helpers.mjs';
 import { today, addDays, periodEnd } from './dates-reexport.mjs';
 
 async function setup() {
@@ -276,7 +276,7 @@ test('trainers are separate from members; removal blocked once salary is recorde
     assert.equal(r.headers.location, '/trainers/TR-0001?n=trainer_created');
     assert.equal(s.db.prepare(`SELECT count(*) n FROM members WHERE name LIKE '%Vikram%'`).get().n, 0);
     await c.get('/settings');
-    await c.post('/settings', { gym_name: 'SR Fitness', expiring_soon_days: '7', salary_module: '1' });
+    assert.equal((await c.post('/settings', { ...SETTINGS_FORM, salary_module: '1' })).statusCode, 302);
     await c.get('/trainers/TR-0001/salary');
     assert.equal((await c.post('/trainers/TR-0001/salary', { period: '2026-11', amount: '15000', method: 'bank', reference: 'NEFT123' })).statusCode, 302);
     await c.get('/trainers/TR-0001');

@@ -350,6 +350,67 @@ export const migrations = [
       }
     },
   },
+  {
+    version: 5,
+    name: 'Check-in desk: access log, attendance method, fingerprint enrolments',
+    up(db) {
+      db.exec(`
+        -- Legacy rows keep NULL here: how they were recorded is unknown.
+        ALTER TABLE attendances ADD COLUMN method TEXT CHECK (method IN ('qr','fingerprint','manual'));
+        ALTER TABLE attendances ADD COLUMN recorded_by INTEGER REFERENCES users(id);
+        ALTER TABLE attendances ADD COLUMN override_reason TEXT;
+
+        -- Every attempt at the desk, allowed or not. Never holds biometric data.
+        CREATE TABLE access_events (
+          id            INTEGER PRIMARY KEY,
+          at            TEXT NOT NULL,
+          method        TEXT NOT NULL CHECK (method IN ('qr','fingerprint','manual')),
+          member_id     TEXT REFERENCES members(member_id) ON DELETE SET NULL ON UPDATE CASCADE,
+          outcome       TEXT NOT NULL CHECK (outcome IN ('granted','already_in','override','expired','denied','error')),
+          reason        TEXT,
+          detail        TEXT,
+          attendance_id INTEGER REFERENCES attendances(id) ON DELETE SET NULL,
+          user_id       INTEGER REFERENCES users(id),
+          test          INTEGER NOT NULL DEFAULT 0 CHECK (test IN (0,1))
+        );
+        CREATE INDEX idx_access_at ON access_events(at);
+        CREATE INDEX idx_access_member ON access_events(member_id, at);
+
+        -- Encrypted fingerprint templates (never images). Revoking deletes the template
+        -- and keeps the consent record.
+        CREATE TABLE biometric_enrollments (
+          id                   INTEGER PRIMARY KEY,
+          member_id            TEXT NOT NULL REFERENCES members(member_id) ON DELETE CASCADE ON UPDATE CASCADE,
+          finger               TEXT NOT NULL,
+          provider             TEXT NOT NULL CHECK (provider IN ('mantra_mfs100','test')),
+          template_enc         BLOB,
+          template_format      TEXT NOT NULL,
+          quality              INTEGER,
+          consent_version      TEXT NOT NULL,
+          consent_at           TEXT NOT NULL,
+          enrolled_at          TEXT NOT NULL,
+          enrolled_by          INTEGER NOT NULL REFERENCES users(id),
+          revoked_at           TEXT,
+          revoked_by           INTEGER REFERENCES users(id),
+          revoked_reason       TEXT,
+          CHECK ((revoked_at IS NULL) = (template_enc IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX ux_bio_live ON biometric_enrollments(member_id, finger, provider) WHERE revoked_at IS NULL;
+      `);
+      const set = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+      for (const [k, v] of Object.entries({
+        fingerprint_mode: 'off',            // off | mantra | test
+        mfs100_url: 'http://127.0.0.1:8004/mfs100/',
+        fingerprint_quality: '60',
+        fingerprint_timeout_ms: '10000',
+        announce: 'on',
+        announce_name: 'off',
+      })) set.run(k, v);
+      // Address supplied by the owner (Dec 2026); only filled if still blank.
+      db.prepare(`UPDATE settings SET value = ? WHERE key = 'gym_address' AND value = ''`)
+        .run('12/2C, HIG Main Rd, Jagjiwan Ram Nagar, LIG Colony, Indore, Madhya Pradesh 452011');
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations.at(-1).version;

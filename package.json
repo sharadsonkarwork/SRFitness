@@ -1,6 +1,6 @@
 {
   "name": "srfitness",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Gym management system for SR Fitness: members, trainers, memberships, payments and attendance.",
   "type": "module",
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "import": "node --no-warnings src/db/import.mjs",
+    "upgrade": "node --no-warnings src/db/upgrade.mjs",
     "create-owner": "node --no-warnings src/cli/create-owner.mjs",
     "start": "node --no-warnings src/server.mjs",
     "dev": "node --no-warnings --watch src/server.mjs",

@@ -90,3 +90,11 @@ export class Client {
 }
 
 export function appFor(db) { return buildApp({ db }); }
+
+
+/** Every field the settings form sends. */
+export const SETTINGS_FORM = {
+  gym_name: 'SR Fitness', gym_phone: '', gym_gstin: '', gym_address: '', expiring_soon_days: '7',
+  duplicate_checkin_minutes: '10', announce: '1', fingerprint_mode: 'off', mfs100_url: 'http://127.0.0.1:8004/mfs100/',
+  fingerprint_quality: '60', fingerprint_timeout_s: '10',
+};
