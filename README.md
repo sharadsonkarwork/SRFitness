@@ -75,8 +75,12 @@ would be lost.
 - **Mistakes:** the owner reverses a wrong payment (the original stays on
   record); money given back is a separate **refund**. Nothing financial is
   ever edited or deleted.
-- **Archive** hides a member and keeps their history. Members with any
-  payments or visits can't be deleted.
+- **Archive** hides a member and keeps their history. Members with no
+  check-in, payment or valid membership for 6 months (setting) are archived
+  automatically once a day, unless they owe money. The owner can **erase**
+  archived members' personal details in bulk (Archive page): payments and
+  check-ins stay as "Deleted member", so totals don't change. Members with
+  any payments or visits can't be deleted outright.
 - **Data review** (owner) lists problems found in the imported data, for you
   to check one by one. Nothing was changed automatically.
 - Press **/** anywhere to search members.

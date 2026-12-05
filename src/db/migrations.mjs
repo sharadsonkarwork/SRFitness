@@ -472,6 +472,19 @@ export const migrations = [
       })) set.run(k, v);
     },
   },
+  {
+    version: 7,
+    name: 'Automatic archiving of inactive members, and erasing personal details',
+    up(db) {
+      // erased_at: personal details removed. The row stays so payments and
+      // check-ins (money totals, receipts, charts) remain correct.
+      db.exec(`
+        ALTER TABLE members ADD COLUMN erased_at TEXT;
+        CREATE INDEX idx_members_status ON members(status, archived_at);
+      `);
+      db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run('auto_archive_months', '6');
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations.at(-1).version;

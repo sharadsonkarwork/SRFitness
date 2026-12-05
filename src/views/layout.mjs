@@ -10,6 +10,7 @@ const NAV = [
   { href: '/trainers', label: 'Trainers', key: 'trainers', owner: true, icon: 'M20.6 14.9 22 13.5 20.6 12l-3.6 3.6L8.4 7l3.6-3.6L10.6 2 9.2 3.4 7.8 2 5.6 4.2 4.2 2.8 2.8 4.2l1.4 1.4L2 7.8l1.4 1.4L2 10.6 3.4 12 7 8.4l8.6 8.6L12 20.6l1.4 1.4 1.4-1.4 1.4 1.4 2.2-2.2 1.4 1.4 1.4-1.4-1.4-1.4 2.2-2.2z' },
   { href: '/data-issues', label: 'Data review', key: 'issues', owner: true, count: 'highIssues', countNote: 'high priority', icon: 'M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z' },
   { href: '/staff', label: 'Staff accounts', key: 'staff', owner: true, icon: 'M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z' },
+  { href: '/archive', label: 'Archive', key: 'archive', owner: true, count: 'archived', countNote: 'archived members', icon: 'M20.5 5.2 19.1 3.5A1.5 1.5 0 0 0 18 3H6a1.5 1.5 0 0 0-1.1.5L3.5 5.2A2 2 0 0 0 3 6.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.5a2 2 0 0 0-.5-1.3zM12 17.5 6.5 12H10v-2h4v2h3.5zM5.1 5l.8-1h12l.9 1z' },
   { href: '/backups', label: 'Backups', key: 'backups', owner: true, icon: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-7 16a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm3-10H5V5h10z' },
   { href: '/settings', label: 'Settings', key: 'settings', owner: true, icon: 'M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.3 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.3-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 16.5 12 3.5 3.5 0 0 1 13 15.5z' },
 ];
@@ -73,7 +74,7 @@ ${user ? html`
       <a class="brand brand-mobile" href="/"><span class="brand-mark" aria-hidden="true">${gymMark(gym)}</span><span>${gym}</span></a>
       <form class="topsearch" role="search" aria-label="Member search" action="/members" method="get">
         <label for="global-search" class="visually-hidden">Search members by name, member ID or phone</label>
-        ${icon('M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z')}
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
         <input id="global-search" name="q" type="search" placeholder="Search name, phone or member ID" autocomplete="off" value="${req.query?.q && active === 'members' ? req.query.q : ''}">
         <kbd aria-hidden="true">/</kbd>
         <button type="submit" class="visually-hidden">Search</button>

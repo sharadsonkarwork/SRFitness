@@ -275,7 +275,8 @@ export default async function memberRoutes(app) {
       notice: req.query.n === 'member_created' || req.query.n === 'renewed'
         ? { kind: 'success', text: html`${req.query.n === 'renewed' ? 'Membership renewed.' : 'Member registered.'} ${receiptId ? html`<a href="/payments/${receiptId}/receipt">Open receipt</a>` : 'No payment was recorded.'}` }
         : undefined,
-      actions: m.status === 'archived'
+      actions: m.erased_at ? html`<span class="badge badge-muted">Personal details erased ${displayDate(m.erased_at.slice(0, 10))}</span>`
+        : m.status === 'archived'
         ? html`<form class="inline-form" method="post" action="/members/${m.member_id}/restore">${csrfField(req)}<button class="btn btn-primary" type="submit">Restore member</button></form>`
         : html`<a class="btn btn-primary" href="/members/${m.member_id}/renew">Renew</a>
                <a class="btn" href="/members/${m.member_id}/edit">Edit</a>`,
@@ -287,21 +288,22 @@ export default async function memberRoutes(app) {
             <h2 id="h-details">Details</h2>
             <dl class="facts">
               <dt>Member ID</dt><dd class="mono">${m.member_id}</dd>
-              <dt>Mobile</dt><dd>${formatPhone(m.phone_number)}${isValidPhone(m.phone_number) ? '' : html` ${badge('due')} <span class="muted">Not a valid mobile number</span>`}</dd>
+              ${m.erased_at ? '' : html`<dt>Mobile</dt><dd>${formatPhone(m.phone_number)}${isValidPhone(m.phone_number) ? '' : html` ${badge('due')} <span class="muted">Not a valid mobile number</span>`}</dd>`}
               <dt>Registered</dt><dd>${m.registration_date_approx ? html`On or before ${displayDate(m.registration_date)} <span class="muted">(joined before records began)</span>` : displayDate(m.registration_date)}</dd>
               <dt>Membership expires</dt><dd><strong>${displayDate(m.expiration_date)}</strong>${legacyExpiryDiffers ? html` <span class="muted">(imported as ${displayDate(m.legacy_expiration_date)})</span>` : ''}</dd>
               <dt>Outstanding</dt><dd>${balance > 0 ? html`<strong>${rupees(balance)}</strong>` : '₹0'}${periods.some((p) => p.source === 'legacy') ? html` <span class="muted">· dues before this system are unknown</span>` : ''}</dd>
               <dt>Total paid</dt><dd>${rupees(totalPaid)} <span class="muted">across ${payments.filter((p) => p.kind === 'payment').length} payments</span></dd>
-              <dt>WhatsApp reminders</dt><dd>${m.whatsapp_opt_in === 1 ? `Agreed ${displayDate(m.whatsapp_opt_in_at?.slice(0, 10))}` : m.whatsapp_opt_in === 0 ? `Declined ${m.whatsapp_opt_in_at ? displayDate(m.whatsapp_opt_in_at.slice(0, 10)) : ''}` : m.whatsapp_opt_in_requested_at ? `Asked ${displayDate(m.whatsapp_opt_in_requested_at.slice(0, 10))}, no reply yet` : 'Not asked yet'}
+              ${m.erased_at ? '' : html`<dt>WhatsApp reminders</dt><dd>${m.whatsapp_opt_in === 1 ? `Agreed ${displayDate(m.whatsapp_opt_in_at?.slice(0, 10))}` : m.whatsapp_opt_in === 0 ? `Declined ${m.whatsapp_opt_in_at ? displayDate(m.whatsapp_opt_in_at.slice(0, 10)) : ''}` : m.whatsapp_opt_in_requested_at ? `Asked ${displayDate(m.whatsapp_opt_in_requested_at.slice(0, 10))}, no reply yet` : 'Not asked yet'}
                 <form class="btn-row" method="post" action="/members/${m.member_id}/whatsapp">${csrfField(req)}
                   ${m.whatsapp_opt_in !== 1 ? html`<button class="btn" name="answer" value="yes" type="submit">Record: agreed</button>` : ''}
                   ${m.whatsapp_opt_in !== 0 ? html`<button class="btn" name="answer" value="no" type="submit">${m.whatsapp_opt_in === 1 ? 'Record: stop reminders' : 'Record: declined'}</button>` : ''}
-                </form></dd>
+                </form></dd>`}
               ${m.notes ? html`<dt>Notes</dt><dd>${m.notes}</dd>` : ''}
               ${m.status === 'archived' ? html`<dt>Archived</dt><dd>${displayDateTime(m.archived_at)}: ${m.archived_reason}</dd>` : ''}
             </dl>
           </section>
-          <section class="panel" aria-labelledby="h-access">
+          ${m.erased_at ? html`<section class="panel" aria-labelledby="h-erased"><h2 id="h-erased">Personal details erased</h2>
+            <p>Name, phone number, photo, notes, QR code, WhatsApp messages and fingerprint records were removed on ${displayDateTime(m.erased_at)}. The payments and check-ins below are kept so that money totals stay correct.</p></section>` : html`<section class="panel" aria-labelledby="h-access">
             <h2 id="h-access">Check-in methods</h2>
             <div class="member-head">
               <img class="qr" src="/members/${m.member_id}/qr.svg?v=${encodeURIComponent(m.qr_token)}" alt="QR code for ${displayName(m.name)}" width="180" height="180">
@@ -314,7 +316,7 @@ export default async function memberRoutes(app) {
                 </div>
               </div>
             </div>
-          </section>
+          </section>`}
         </div>
 
         <section class="panel" aria-labelledby="h-periods">
@@ -359,7 +361,7 @@ export default async function memberRoutes(app) {
           ${visits.length ? html`<ul>${visits.map((a) => html`<li>${displayDateTime(a.check_in)}</li>`)}</ul>` : html`<p class="muted">No visits recorded.</p>`}
         </section>
 
-        <section class="panel" aria-labelledby="h-photo">
+        ${m.erased_at ? '' : html`<section class="panel" aria-labelledby="h-photo">
           <h2 id="h-photo">Photo</h2>
           <form method="post" action="/members/${m.member_id}/photo?_csrf=${encodeURIComponent(req.csrf)}" enctype="multipart/form-data" class="btn-row">
             <div class="field">
@@ -370,14 +372,14 @@ export default async function memberRoutes(app) {
             <button class="btn" type="submit">Upload photo</button>
           </form>
           ${m.photo_path ? html`<form method="post" action="/members/${m.member_id}/photo/remove" data-confirm="Remove this member’s photo?">${csrfField(req)}<button class="btn btn-quiet" type="submit">Remove photo</button></form>` : ''}
-        </section>
+        </section>`}
 
         ${m.status !== 'archived' ? html`<section class="panel danger-zone" aria-labelledby="h-archive">
           <h2 id="h-archive">Archive member</h2>
           <p>Archiving hides the member from the active list. Their payments and attendance are kept, and you can restore them later.</p>
           <a class="btn" href="/members/${m.member_id}/archive">Archive member…</a>
           ${owner ? html` <a class="btn btn-quiet" href="/members/${m.member_id}/delete">Permanently delete…</a>` : ''}
-        </section>` : owner ? html`<section class="panel danger-zone"><a class="btn btn-quiet" href="/members/${m.member_id}/delete">Permanently delete…</a></section>` : ''}
+        </section>` : owner && !m.erased_at ? html`<section class="panel danger-zone"><a class="btn btn-quiet" href="/members/${m.member_id}/delete">Permanently delete…</a></section>` : ''}
       `,
     });
   });

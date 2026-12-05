@@ -87,6 +87,9 @@ step 9 is done.
       (see README). The import refuses if anything was entered in the new
       app since; in that case stop and call the developer.
 - [ ] Archive the test members.
+- [ ] Expect the first start to archive every member inactive for 6 months
+      (about 3,200 with today’s data). Check the **Archive** page, and the
+      setting under Settings → Archiving inactive members.
 - [ ] Owner works through the **Data review** list over the following weeks
       (31 high-priority items first).
 - [ ] Keep the old app and the original `gym.db` (read-only, untouched) for

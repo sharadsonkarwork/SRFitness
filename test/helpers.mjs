@@ -102,5 +102,5 @@ export const SETTINGS_FORM = {
   msg_expired: 'Hello {name}, ended {expiry}. Reply STOP to stop.', msg_due: 'Hello {name}, {amount} due at {gym}. Reply STOP to stop.',
   wa_phone_number_id: '', wa_api_version: 'v21.0', wa_template_lang: 'en',
   wa_template_expiring: 'membership_expiring', wa_template_expired: 'membership_expired', wa_template_due: 'payment_due',
-  backup_hour: '22', backup_keep_days: '30', backup_extra_dir: '',
+  backup_hour: '22', backup_keep_days: '30', backup_extra_dir: '', auto_archive_months: '6',
 };

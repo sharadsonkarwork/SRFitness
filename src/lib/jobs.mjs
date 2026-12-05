@@ -10,6 +10,7 @@ import Database from 'better-sqlite3';
 import { addDays, nowStamp, today as todayIST } from './dates.mjs';
 import { getSettings } from './settings.mjs';
 import { buildReminders, sendPendingCloud, settleTestMessages } from './whatsapp.mjs';
+import { archiveInactive, archiveMonthsOf } from './archive.mjs';
 
 export const backupDirFor = (db) => join(dirname(db.name), 'backups', 'daily');
 
@@ -98,6 +99,20 @@ export async function runReminders(db, settings = getSettings(db), { userId = nu
 
 const hourIST = (now) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(now));
 
+/** Archive members inactive for the set number of months. Logged in job_runs. */
+export function runArchive(db, settings = getSettings(db), { now = new Date(), userId = null } = {}) {
+  const id = startRun(db, 'archive');
+  try {
+    const months = archiveMonthsOf(settings);
+    const r = archiveInactive(db, { months, userId, today: todayIST(now) });
+    endRun(db, id, true, r.count ? `Archived ${r.count} member${r.count === 1 ? '' : 's'} inactive since ${r.cutoff}.` : 'No inactive members to archive.');
+    return { ok: true, ...r };
+  } catch (e) {
+    endRun(db, id, false, e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
 /** Run whatever is due. Safe to call often. */
 export async function runDueJobs(db, { now = new Date(), sender } = {}) {
   const settings = getSettings(db);
@@ -114,6 +129,13 @@ export async function runDueJobs(db, { now = new Date(), sender } = {}) {
     const last = lastRun(db, 'backup');
     const lastAt = last ? new Date(last.finished_at.replace(' ', 'T').slice(0, 19) + '+05:30') : null;
     if (!last || last.ok || (now - lastAt) > 3_600_000) { runBackup(db, settings, { now }); done.push('backup'); }
+  }
+
+  // Archive inactive members once a day, after the backup has had its chance.
+  const months = archiveMonthsOf(settings);
+  if (months > 0) {
+    const lastArc = lastRun(db, 'archive', { okOnly: true });
+    if (!lastArc || lastArc.finished_at.slice(0, 10) !== today) { runArchive(db, settings, { now }); done.push('archive'); }
   }
 
   if (settings.whatsapp_mode && settings.whatsapp_mode !== 'off') {

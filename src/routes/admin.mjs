@@ -206,6 +206,9 @@ export default async function adminRoutes(app) {
         </div>
         ${hasToken ? field({ name: 'wa_token_remove', label: 'Delete the saved access token', type: 'checkbox', value: false }) : ''}
 
+        <h2 id="archive">Archiving inactive members</h2>
+        ${field({ name: 'auto_archive_months', label: 'Archive members after this many inactive months', type: 'number', value: v.auto_archive_months, error: errors.auto_archive_months, required: true, attrs: { min: 0, max: 60 }, hint: 'Inactive means no check-in, no payment and no valid membership. Members who owe money are never archived automatically. 0 turns this off. Archived members are listed under Archive.' })}
+
         <h2 id="backups">Backups</h2>
         <div class="form-grid">
           ${field({ name: 'backup_hour', label: 'Daily backup after (hour, 0–23)', type: 'number', value: v.backup_hour, error: errors.backup_hour, required: true, attrs: { min: 0, max: 23 }, hint: 'If the PC was off, a backup is made as soon as the app starts.' })}
@@ -312,6 +315,7 @@ export default async function adminRoutes(app) {
     intIn('reminder_hour', 0, 23, 'Enter an hour from 0 to 23.');
     intIn('backup_hour', 0, 23, 'Enter an hour from 0 to 23.');
     intIn('backup_keep_days', 3, 365, 'Enter a number of days from 3 to 365.');
+    intIn('auto_archive_months', 0, 60, 'Enter a number of months from 0 to 60 (0 turns it off).');
     for (const k of ['msg_opt_in', 'msg_expiring', 'msg_expired', 'msg_due']) {
       v[k] = String(v[k] ?? '').trim();
       const bad = [...v[k].matchAll(/\{([^}]*)\}/g)].map((x) => x[1]).filter((x) => !['name', 'gym', 'expiry', 'amount'].includes(x));
@@ -336,7 +340,7 @@ export default async function adminRoutes(app) {
       'duplicate_checkin_minutes', 'announce', 'announce_name', 'fingerprint_mode', 'mfs100_url', 'fingerprint_quality', 'fingerprint_timeout_ms',
       'whatsapp_mode', 'reminder_days_before', 'reminder_days_after', 'reminder_hour', 'reminder_due', 'msg_opt_in', 'msg_expiring', 'msg_expired', 'msg_due',
       'wa_phone_number_id', 'wa_api_version', 'wa_template_lang', 'wa_template_expiring', 'wa_template_expired', 'wa_template_due',
-      'backup_hour', 'backup_keep_days', 'backup_extra_dir'];
+      'backup_hour', 'backup_keep_days', 'backup_extra_dir', 'auto_archive_months'];
     db.transaction(() => {
       for (const k of keys) setSetting(db, k, k === 'gym_gstin' ? v[k].toUpperCase() : String(v[k]));
       audit(db, { userId: req.user.id, action: 'edit_settings', entity: 'settings', details: { before: Object.fromEntries(keys.map((k) => [k, before[k]])), after: Object.fromEntries(keys.map((k) => [k, v[k]])) } });

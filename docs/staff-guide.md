@@ -13,6 +13,7 @@ Use **Check-in desk** (left menu). Keep it open all day.
 | Green, “Already checked in” | Scanned twice within 10 minutes | Nothing. It isn’t counted twice. |
 | Amber: **Membership expired** | Membership has ended | Send them to renew. If the owner allows it, use **Let them in anyway** and type the reason. |
 | Red: **Access denied** | Card or finger not recognised, or member archived | Search by name or phone. Check the photo. |
+| Red: **Access denied**, “archived” | Member hasn’t come for 6+ months and was archived | Open the member → **Restore member** → **Renew**. |
 | “Scanner problem” | Fingerprint scanner not working | Use their QR card or search by name. Tell the owner. |
 
 - **QR card:** the scanner fills the box by itself. If it doesn’t, click in
@@ -67,6 +68,20 @@ fingerprint** → **Delete**.
 When a member replies **YES** or **NO** to the permission message, press
 **Yes** or **No** under “Waiting for a reply”. If anyone replies **STOP**,
 open them and press **Record: stop reminders**.
+
+## Archive (owner)
+
+Once a day, members with no check-in, no payment and no valid membership for
+6 months are archived automatically (never if they owe money). They’re hidden
+from the member list and dashboard, and their history is kept. Change the
+number of months, or turn it off with 0, in **Settings → Archiving inactive
+members**.
+
+**Archive** (left menu) lists them. To clean up, tick members (or use
+**Erase all**), then type ERASE. This removes their name, phone number,
+photo, notes, QR code, WhatsApp messages and fingerprint. Payments and
+check-ins stay as “Deleted member”, so money totals don’t change. A backup is
+made first. Erased members can’t be restored.
 
 ## Before you go home
 

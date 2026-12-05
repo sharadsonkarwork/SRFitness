@@ -200,12 +200,12 @@ test('scheduler: daily backup after the set hour (or at once if overdue), remind
     prep(t.db, 'test');
     const at = (iso) => new Date(iso);
     // 08:00 IST, never backed up: overdue, so it backs up now; reminders wait until 09:00.
-    assert.deepEqual(await jobs.runDueJobs(t.db, { now: at(`${T}T02:30:00Z`) }), ['backup']);
+    assert.deepEqual(await jobs.runDueJobs(t.db, { now: at(`${T}T02:30:00Z`) }), ['backup', 'archive']);
     // 10:00 IST: reminders run; backup already done today.
     assert.deepEqual(await jobs.runDueJobs(t.db, { now: at(`${T}T04:30:00Z`) }), ['reminders']);
     assert.deepEqual(await jobs.runDueJobs(t.db, { now: at(`${T}T05:30:00Z`) }), []);
     // Next day 23:00 IST: backup again (after 22:00) and reminders.
-    assert.deepEqual(await jobs.runDueJobs(t.db, { now: at(`${addDays(T, 1)}T17:30:00Z`) }), ['backup', 'reminders']);
+    assert.deepEqual(await jobs.runDueJobs(t.db, { now: at(`${addDays(T, 1)}T17:30:00Z`) }), ['backup', 'archive', 'reminders']);
   } finally { t.cleanup(); }
 });
 

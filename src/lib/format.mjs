@@ -8,6 +8,7 @@ export const count = (n) => inr.format(n ?? 0);
 export function displayName(name) {
   const s = String(name ?? '').trim().replace(/\s+/g, ' ');
   if (!s) return '(no name)';
+  if (s === '(deleted member)') return 'Deleted member';
   return s.toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
 }
 
@@ -17,5 +18,6 @@ export const METHOD_LABELS = {
 
 export const formatPhone = (p) => {
   const s = String(p ?? '');
+  if (s.startsWith('erased:')) return '—';
   return /^\d{10}$/.test(s) ? `${s.slice(0, 5)} ${s.slice(5)}` : s || '—';
 };

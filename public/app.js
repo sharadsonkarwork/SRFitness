@@ -38,6 +38,20 @@
     if (s) { e.preventDefault(); s.focus(); s.select(); }
   });
 
+  // "Select all on this page" checkboxes (hidden without JS).
+  document.querySelectorAll('[data-select-all]').forEach((all) => {
+    const name = all.dataset.selectAll;
+    const boxes = [...all.form?.querySelectorAll(`input[type=checkbox][name="${name}"]`) ?? document.querySelectorAll(`input[type=checkbox][name="${name}"]`)];
+    all.hidden = false;
+    const sync = () => {
+      const n = boxes.filter((b) => b.checked).length;
+      all.checked = n === boxes.length && n > 0;
+      all.indeterminate = n > 0 && n < boxes.length;
+    };
+    all.addEventListener('change', () => { boxes.forEach((b) => { b.checked = all.checked; }); sync(); });
+    boxes.forEach((b) => b.addEventListener('change', sync));
+  });
+
   // Print buttons are hidden until JS can make them work.
   document.querySelectorAll('[data-print]').forEach((b) => {
     b.hidden = false;

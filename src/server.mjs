@@ -23,6 +23,7 @@ import adminRoutes from './routes/admin.mjs';
 import checkinRoutes from './routes/checkin.mjs';
 import biometricRoutes from './routes/biometrics.mjs';
 import messageRoutes, { MESSAGE_NOTICES } from './routes/messages.mjs';
+import archiveRoutes, { ARCHIVE_NOTICES } from './routes/archive.mjs';
 import { startScheduler } from './lib/jobs.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -61,7 +62,7 @@ export const NOTICES = {
   fingerprint_deleted: 'Fingerprint deleted. The consent record is kept.',
 };
 
-Object.assign(NOTICES, MESSAGE_NOTICES);
+Object.assign(NOTICES, MESSAGE_NOTICES, ARCHIVE_NOTICES);
 
 export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   const app = Fastify({
@@ -184,12 +185,22 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
     let navCounts = {};
     if (req.user) {
       navCounts.toSend = db.prepare(`SELECT count(*) n FROM messages WHERE status = 'pending' AND channel = 'click'`).get().n;
+      if (req.user.role === 'owner') navCounts.archived = db.prepare(`SELECT count(*) n FROM members WHERE status = 'archived' AND erased_at IS NULL`).get().n;
       if (req.user.role === 'owner') navCounts.highIssues = db.prepare(`SELECT count(*) n FROM data_issues WHERE status = 'open' AND severity = 'high'`).get().n;
     }
     return this.type('text/html; charset=utf-8').send(String(page({ ...opts, req, notice, navCounts })));
   });
 
   app.get('/healthz', async () => ({ ok: true }));
+
+  // Erased members keep only their history: no editing, renewing, restoring or new photos.
+  app.addHook('preHandler', async (req, reply) => {
+    const m = /^\/members\/([\w-]{1,40})\/([^?]+)/.exec(req.url);
+    if (!m || m[2] === 'attendance' || !req.user) return;
+    if (db.prepare('SELECT erased_at FROM members WHERE member_id = ?').get(m[1])?.erased_at) {
+      return reply.code(409).page({ title: 'Personal details erased', body: html`<p>This member’s personal details were erased. Their payments and check-ins are kept, but the record can’t be changed or restored.</p><p><a class="btn" href="/members/${m[1]}">Back to the record</a></p>` });
+    }
+  });
 
   app.register(authRoutes);
   app.register(dashboardRoutes);
@@ -201,6 +212,7 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   app.register(checkinRoutes);
   app.register(biometricRoutes);
   app.register(messageRoutes);
+  app.register(archiveRoutes);
 
   app.setNotFoundHandler((req, reply) => {
     reply.code(404).page({
