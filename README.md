@@ -17,6 +17,7 @@ payments, receipts, a check-in desk (QR and fingerprint) and attendance, built o
 
 ## Guides
 
+- [Windows PC setup, step by step](docs/windows-setup.md): installing on the gym PC, from Node.js to switch-over day.
 - [Front desk guide](docs/staff-guide.md): for staff, in plain language.
 - [Go-live checklist](docs/go-live-checklist.md): for installation day on the gym PC.
 - [Fingerprint](docs/fingerprint.md), [WhatsApp](docs/whatsapp.md), [QA report](docs/qa-report.md), [Phase 1 data findings](docs/phase-1-findings.md).
