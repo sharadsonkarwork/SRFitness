@@ -1,0 +1,160 @@
+import { html, raw, escape } from '../lib/html.mjs';
+
+const NAV = [
+  { href: '/', label: 'Dashboard', key: 'dashboard', icon: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
+  { href: '/members', label: 'Members', key: 'members', icon: 'M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.7 0-8 1.3-8 4v3h8v-3c0-1 .4-2 1.2-2.8A11 11 0 0 0 8 13zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4z' },
+  { href: '/payments', label: 'Payments', key: 'payments', icon: 'M2 6h20v12H2zm2 2v8h16V8zm8 1.5A2.5 2.5 0 1 1 9.5 12 2.5 2.5 0 0 1 12 9.5z' },
+  { href: '/attendance', label: 'Attendance', key: 'attendance', icon: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14zm-9-2-4-4 1.4-1.4 2.6 2.6 5.6-5.6L17 11z' },
+  { href: '/trainers', label: 'Trainers', key: 'trainers', owner: true, icon: 'M20.6 14.9 22 13.5 20.6 12l-3.6 3.6L8.4 7l3.6-3.6L10.6 2 9.2 3.4 7.8 2 5.6 4.2 4.2 2.8 2.8 4.2l1.4 1.4L2 7.8l1.4 1.4L2 10.6 3.4 12 7 8.4l8.6 8.6L12 20.6l1.4 1.4 1.4-1.4 1.4 1.4 2.2-2.2 1.4 1.4 1.4-1.4-1.4-1.4 2.2-2.2z' },
+  { href: '/data-issues', label: 'Data review', key: 'issues', owner: true, icon: 'M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z' },
+  { href: '/staff', label: 'Staff accounts', key: 'staff', owner: true, icon: 'M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z' },
+  { href: '/settings', label: 'Settings', key: 'settings', owner: true, icon: 'M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.3 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1L11 21h4l.3-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1 1 16.5 12 3.5 3.5 0 0 1 13 15.5z' },
+];
+
+const icon = (d) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+
+/**
+ * @param {object} o
+ * @param {string} o.title       Page title (also the h1 unless heading is given)
+ * @param {object} o.req         Fastify request, for user, csrf and gym name
+ * @param {string} [o.active]    NAV key for aria-current
+ * @param {*} o.body             html`` content
+ * @param {*} [o.actions]        html`` buttons beside the heading
+ * @param {Array} [o.crumbs]     [{href, label}] breadcrumb trail
+ */
+export function page({ title, req, active, body, actions, crumbs, notice, heading }) {
+  const user = req.user;
+  const gym = req.settings?.gym_name || 'SR Fitness';
+  const nav = NAV.filter((n) => !n.owner || user?.role === 'owner');
+  return html`<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · ${gym}</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+${user ? html`
+<div class="shell">
+  <header class="topbar">
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="sidebar" data-nav-toggle hidden>
+      ${icon('M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z')}<span>Menu</span>
+    </button>
+    <a class="brand" href="/">${gym}</a>
+    <form class="topsearch" role="search" aria-label="Member search" action="/members" method="get">
+      <label for="global-search" class="visually-hidden">Search members by name, member ID or phone</label>
+      <input id="global-search" name="q" type="search" placeholder="Search members (press /)" autocomplete="off" value="${req.query?.q && active === 'members' ? req.query.q : ''}">
+      <button type="submit" class="btn btn-icon" aria-label="Search">${icon('M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z')}</button>
+    </form>
+    <div class="account">
+      <span class="account-name">${user.display_name} <span class="role">${user.role === 'owner' ? 'Owner' : 'Staff'}</span></span>
+      <a class="btn btn-quiet" href="/account">Account</a>
+      <form method="post" action="/logout">${csrfField(req)}<button class="btn btn-quiet" type="submit">Sign out</button></form>
+    </div>
+  </header>
+  <nav id="sidebar" class="sidebar" aria-label="Main">
+    <ul>
+      ${nav.map((n) => html`<li><a href="${n.href}" ${n.key === active ? raw('aria-current="page"') : ''}>${icon(n.icon)}<span>${n.label}</span></a></li>`)}
+    </ul>
+    <p class="sidebar-foot">Data in IST (Asia/Kolkata)</p>
+  </nav>
+  <main id="main" class="main" tabindex="-1">
+    ${crumbs?.length ? html`<nav aria-label="Breadcrumb" class="crumbs"><ol>${crumbs.map((c) => html`<li><a href="${c.href}">${c.label}</a></li>`)}<li aria-current="page">${title}</li></ol></nav>` : ''}
+    <div class="page-head">
+      <h1>${heading ?? title}</h1>
+      ${actions ? html`<div class="page-actions">${actions}</div>` : ''}
+    </div>
+    ${notice ? noticeBox(notice) : ''}
+    ${body}
+  </main>
+</div>` : html`<main id="main" class="auth-main" tabindex="-1">${notice ? noticeBox(notice) : ''}${body}</main>`}
+</body>
+</html>`;
+}
+
+export const csrfField = (req) => html`<input type="hidden" name="_csrf" value="${req.csrf ?? ''}">`;
+
+export function noticeBox({ kind = 'success', text }) {
+  const role = kind === 'error' ? 'alert' : 'status';
+  return html`<div class="notice notice-${kind}" role="${role}">${text}</div>`;
+}
+
+/** Error summary at the top of a form, linking to each field (WCAG 3.3.1). */
+export function errorSummary(errors) {
+  const entries = Object.entries(errors ?? {}).filter(([, v]) => v);
+  if (!entries.length) return '';
+  return html`<div class="error-summary" role="alert" tabindex="-1" data-autofocus>
+    <h2>Please fix ${entries.length === 1 ? 'this problem' : `these ${entries.length} problems`}</h2>
+    <ul>${entries.map(([k, v]) => html`<li><a href="#f-${k}">${v}</a></li>`)}</ul>
+  </div>`;
+}
+
+/**
+ * Labelled form field with hint and inline error.
+ * type: text|tel|email|date|number|select|textarea|checkbox|password|search
+ */
+export function field({ name, label, type = 'text', value, error, hint, required, options, attrs = {}, wide, optionalTag = true }) {
+  const id = `f-${name}`;
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
+  const a = Object.entries(attrs).map(([k, v]) => (v === true ? ` ${k}` : v === false || v == null ? '' : ` ${k}="${escape(v)}"`)).join('');
+  const common = raw(`id="${id}" name="${name}"${required ? ' required aria-required="true"' : ''}${error ? ' aria-invalid="true"' : ''}${describedBy ? ` aria-describedby="${describedBy}"` : ''}${a}`);
+  let control;
+  if (type === 'select') {
+    control = html`<select ${common}>${options.map((o) => html`<option value="${o.value}" ${String(o.value) === String(value ?? '') ? raw('selected') : ''}>${o.label}</option>`)}</select>`;
+  } else if (type === 'textarea') {
+    control = html`<textarea ${common} rows="3">${value ?? ''}</textarea>`;
+  } else if (type === 'checkbox') {
+    return html`<div class="field field-check${error ? ' has-error' : ''}">
+      <input type="checkbox" value="1" ${common} ${value ? raw('checked') : ''}>
+      <label for="${id}">${label}</label>
+      ${hint ? html`<p class="hint" id="${id}-hint">${hint}</p>` : ''}
+      ${error ? html`<p class="field-error" id="${id}-error">${error}</p>` : ''}
+    </div>`;
+  } else {
+    control = html`<input type="${type}" ${common} value="${value ?? ''}">`;
+  }
+  return html`<div class="field${wide ? ' field-wide' : ''}${error ? ' has-error' : ''}">
+    <label for="${id}">${label}${!required && optionalTag ? html` <span class="optional">(optional)</span>` : ''}</label>
+    ${hint ? html`<p class="hint" id="${id}-hint">${hint}</p>` : ''}
+    ${error ? html`<p class="field-error" id="${id}-error"><span aria-hidden="true">!</span> ${error}</p>` : ''}
+    ${control}
+  </div>`;
+}
+
+const STATUS = {
+  active: ['Active', 'ok'],
+  expiring: ['Expiring soon', 'warn'],
+  expired: ['Expired', 'bad'],
+  archived: ['Archived', 'muted'],
+  none: ['No membership', 'muted'],
+  due: ['Payment due', 'warn'],
+  inactive: ['Inactive', 'muted'],
+};
+export const badge = (key) => {
+  const [label, tone] = STATUS[key] ?? [key, 'muted'];
+  return html`<span class="badge badge-${tone}">${label}</span>`;
+};
+
+/** Pagination preserving the current query string. */
+export function pagination({ page, pages, total, query, path, noun = 'results' }) {
+  if (pages <= 1) return html`<p class="result-count">${total} ${noun}</p>`;
+  const link = (p) => {
+    const q = new URLSearchParams({ ...query, page: String(p) });
+    return `${path}?${q}`;
+  };
+  return html`<nav class="pager" aria-label="Pages">
+    <p class="result-count">Page ${page} of ${pages} · ${total.toLocaleString('en-IN')} ${noun}</p>
+    <ul>
+      <li>${page > 1 ? html`<a class="btn" href="${link(page - 1)}" rel="prev">Previous</a>` : html`<span class="btn" aria-disabled="true">Previous</span>`}</li>
+      <li>${page < pages ? html`<a class="btn" href="${link(page + 1)}" rel="next">Next</a>` : html`<span class="btn" aria-disabled="true">Next</span>`}</li>
+    </ul>
+  </nav>`;
+}
+
+export function emptyState(title, text, action) {
+  return html`<div class="empty"><h2>${title}</h2><p>${text}</p>${action ?? ''}</div>`;
+}

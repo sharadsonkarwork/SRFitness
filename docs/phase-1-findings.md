@@ -93,7 +93,8 @@ needs review before go-live. **Low** = cleanup.
    | 6 | 15 | ₹2,500 | 6 months |
    | 12 | 3 | ₹5,000 | 12 months |
    | 15, 7, `7day`, `10 day`, `1 week` | 12 | ₹250 | days, not months |
-   | 0, blank, 11, 19, 500, `1month` | 49 | various | unclear |
+   | `1month` | 2 | ₹500 | 1 month |
+   | 0, blank, 11, 19, 500 | 47 | various | unclear |
 
    The raw value will be kept; a normalised plan is stored alongside.
    *Needs confirmation (Q2).*
@@ -194,11 +195,13 @@ resulting dates before saving, so staff can tell the member.
   transactions, parameterised queries only), Zod validation. Binds to
   `localhost` by default. Phones and tablets on the gym Wi-Fi need it opened
   to the LAN with a local certificate; that's optional.
-- **UI:** React + Vite, built into static files the server serves. Sidebar on
+- **UI:** server-rendered HTML with a small script for shortcuts and live
+  totals. *(Changed from the React + Vite plan during Phase 2: every form
+  works without JavaScript, and there's no build step on the gym PC.)* Sidebar on
   desktop, bottom navigation on mobile. Keyboard-first reception flows. WCAG
   2.2 AA: 4.5:1 text contrast, visible focus, 44 px touch targets, labelled
   fields with errors beside them, reduced motion respected.
-- **Auth:** Owner and Staff roles. Argon2id passwords, server-side sessions,
+- **Auth:** Owner and Staff roles. scrypt passwords (no native build needed on Windows), server-side sessions,
   httpOnly SameSite cookies, CSRF tokens, lock-out after repeated failures.
   Every API route checks the role.
 - **QR:** each member gets a random 128-bit token, encoded alone in the QR
@@ -232,3 +235,13 @@ resulting dates before saving, so staff can tell the member.
 | Q4 | What does `Online` mean in old records: UPI, or any non-cash method? | Labels in reports. |
 | Q5 | How will you collect WhatsApp opt-in from existing members: a tick box at the desk, or a one-time opt-in message? | Legal and template rules. |
 | Q6 | Gym details for receipts: name, address, phone, GSTIN if registered. | Receipts. |
+
+## 6. Decisions recorded (2026-12-05)
+
+- Runs on the gym's Windows PC.
+- Renewal: the new period starts the day after the current expiry, early or late.
+- Expired members: blocked at entry, with an owner or staff override and a recorded reason.
+- Legacy `Online` = any non-cash method.
+- WhatsApp: one-time opt-in message (to confirm against WhatsApp policy in Phase 4).
+- Plans: Monthly ₹500, Quarterly ₹1,500, Half-yearly ₹2,500, Yearly ₹5,000.
+- Still open: Q1 (activity since 29 Aug 2026) and Q6 (receipt details).
