@@ -40,7 +40,7 @@ step 9 is done.
       member card).
 - [ ] **USB QR scanner:** click in the box, scan the card. You should see
       “Access granted” and hear it.
-- [ ] **Camera** (if used): “Scan with camera” reads the same card.
+- [ ] **Camera**: holding the same card up to the desk camera checks the member in.
 - [ ] Expired member: the result says “Membership expired” out loud; “Let
       them in anyway” asks for a reason.
 - [ ] Unknown card or a replaced QR code: “Access denied”.

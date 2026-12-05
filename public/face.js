@@ -1,6 +1,6 @@
-// Face recognition in the browser: enrolment (member profile → Face) and the
-// check-in desk. The camera picture never leaves this page: only the face code
-// (1,024 numbers) is posted. Models are served by the gym app itself, so
+// Face recognition in the browser: enrolment (member profile → Face), plus
+// helpers used by the check-in desk camera (desk-camera.js). The camera
+// picture never leaves this page: only the face code (1,024 numbers) is posted. Models are served by the gym app itself, so
 // nothing is fetched from the internet.
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -11,7 +11,7 @@ const MAX_TURN = 0.35;        // radians of head turn or tilt allowed
 const LIVE_MIN = 0.5;         // photo/screen check scores (0–1)
 
 let humanPromise = null;
-function loadHuman({ liveCheck }) {
+export function loadHuman({ liveCheck }) {
   humanPromise ??= (async () => {
     const { Human } = await import('/static/vendor/human/human.esm.js');
     const skip = { skipFrames: 0, skipTime: 0 };
@@ -32,15 +32,16 @@ function loadHuman({ liveCheck }) {
   return humanPromise;
 }
 
-async function openCamera(video) {
+export async function openCamera(video, { hd = false } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('no_camera_api');
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+  const size = hd ? { width: { ideal: 1280 }, height: { ideal: 720 } } : { width: { ideal: 640 }, height: { ideal: 480 } };
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { ...size, facingMode: 'user' }, audio: false });
   video.srcObject = stream;
   await video.play();
   return stream;
 }
 
-function cameraMessage(e) {
+export function cameraMessage(e) {
   if (e?.message === 'no_webgl') return 'This browser can’t run face recognition (graphics acceleration is off). Use Chrome or Edge with hardware acceleration on, or use QR and search.';
   if (e?.message === 'no_camera_api') return 'The camera can only be used when the app is opened as http://localhost or http://127.0.0.1 on this PC. Use QR and search.';
   if (e?.name === 'NotAllowedError') return 'The browser was not allowed to use the camera. Allow the camera for this site (padlock icon in the address bar), then try again.';
@@ -50,7 +51,7 @@ function cameraMessage(e) {
 }
 
 /** Look at one frame. Returns { ok, descriptor } or { ok: false, hint, faces }. */
-async function look(human, video, liveCheck) {
+export async function look(human, video, liveCheck) {
   const r = await human.detect(video);
   const faces = r.face.filter((f) => (f.score ?? 0) >= 0.6);
   if (!faces.length) return { ok: false, faces: 0, hint: 'Look at the camera.' };
@@ -134,82 +135,5 @@ function enrolment(root) {
   window.addEventListener('pagehide', stop);
 }
 
-// ----- Check-in desk -----------------------------------------------------------------
-function desk(root) {
-  const video = $('[data-face-video]', root), stage = $('[data-face-stage]', root);
-  const start = $('[data-face-start]', root), stopBtn = $('[data-face-stop]', root);
-  const say = statusWriter($('[data-face-status]', root));
-  const liveCheck = root.dataset.liveCheck === 'on';
-  const FRAMES = 3;
-  let stream = null, running = false;
-
-  const stop = (text) => {
-    running = false;
-    stream?.getTracks().forEach((t) => t.stop());
-    stream = null;
-    stage.hidden = true; stopBtn.hidden = true; start.hidden = false;
-    if (text) say(text);
-  };
-
-  async function send(descriptors) {
-    const res = await fetch('/checkin/face', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'fetch', 'X-CSRF-Token': root.dataset.csrf },
-      body: JSON.stringify({ descriptors }),
-    });
-    if (!(res.headers.get('content-type') || '').includes('application/json')) { window.location.assign('/checkin'); throw new Error('navigated'); }
-    return res.json();
-  }
-
-  async function loop(human) {
-    let good = [];
-    let waitForEmpty = false, emptySince = 0;
-    while (running) {
-      if (document.hidden || window.srfDesk?.busy()) { await sleep(500); continue; }
-      const r = await look(human, video, liveCheck);
-      if (!running) break;
-      if (waitForEmpty) {
-        // After a result, the same person is usually still in view: wait for them to step away.
-        if (r.faces === 0) { emptySince ||= Date.now(); if (Date.now() - emptySince > 700) { waitForEmpty = false; say('Ready. Next member, look at the camera.'); } }
-        else { emptySince = 0; say('Done. Next member, step up when the previous one has moved away.'); }
-        await sleep(250);
-        continue;
-      }
-      if (!r.ok) { good = []; say(r.hint === 'Look at the camera.' ? 'Ready. Members look at the camera to check in.' : r.hint); await sleep(150); continue; }
-      good.push(r.descriptor);
-      say('Hold still…');
-      if (good.length < FRAMES) continue;
-      const descriptors = good; good = [];
-      try {
-        const data = await send(descriptors);
-        if (data.html) window.srfDesk?.show(data);
-        else if (data.message) window.srfDesk?.showError(data.message);
-      } catch (e) {
-        if (e.message !== 'navigated') window.srfDesk?.showError('Couldn’t reach the gym app. Check that it is still running.');
-      }
-      say('Done. Next member, step up when the previous one has moved away.');
-      waitForEmpty = true; emptySince = 0;
-    }
-  }
-
-  start.addEventListener('click', async () => {
-    start.hidden = true; stopBtn.hidden = false; stage.hidden = false;
-    running = true;
-    try {
-      say('Loading face recognition… the first time can take up to a minute.');
-      const human = await loadHuman({ liveCheck });
-      stream = await openCamera(video);
-      say('Ready. Members look at the camera to check in.');
-      await loop(human);
-    } catch (e) {
-      stop(cameraMessage(e));
-    }
-  });
-  stopBtn.addEventListener('click', () => stop('Face camera off.'));
-  window.addEventListener('pagehide', () => stop());
-}
-
 const enrolRoot = $('[data-face-enrol]');
 if (enrolRoot) enrolment(enrolRoot);
-const deskRoot = $('[data-face-desk]');
-if (deskRoot) desk(deskRoot);

@@ -1,13 +1,14 @@
 // Check-in desk enhancements. Without this file every form still works by
 // posting the page normally; this adds background posting, spoken
-// announcements, camera QR scanning and an always-listening fingerprint mode.
+// announcements, the live checked-in list and an always-listening fingerprint mode.
 (() => {
   'use strict';
   const $ = (s, el = document) => el.querySelector(s);
   const result = $('[data-result]');
-  const recent = $('[data-recent]');
   const scanInput = $('[data-scan-input]');
   if (!result) return;
+  // Ready for a USB QR scanner without scrolling the camera out of view.
+  if (scanInput && !document.querySelector('[aria-invalid="true"]')) scanInput.focus({ preventScroll: true });
 
   // ----- Sound ------------------------------------------------------------------------
   const soundBtn = $('[data-sound-on]');
@@ -100,13 +101,15 @@
 
   function show(data, { focusScan = true } = {}) {
     result.innerHTML = data.html;
-    if (recent && data.recent) recent.innerHTML = data.recent;
+    if (data.outcome) refreshList();
+    document.dispatchEvent(new CustomEvent('srf:result', { detail: { tone: data.tone, outcome: data.outcome } }));
     if (data.outcome && data.outcome !== 'idle') speak(data.say, data.tone);
     const err = $('[aria-invalid="true"]', result);
     const pick = $('[data-pick] button', result);
     if (err) err.focus();
     else if (pick) pick.focus();
-    else if (focusScan && scanInput) scanInput.focus();
+    // preventScroll: keep the camera in view; the USB QR scanner still types into the box.
+    else if (focusScan && scanInput) scanInput.focus({ preventScroll: true });
   }
 
   document.addEventListener('submit', async (e) => {
@@ -193,67 +196,53 @@
     }
   }
 
-  // ----- Camera QR --------------------------------------------------------------------
-  const camOpen = $('[data-camera-open]');
-  const cam = $('[data-camera]');
-  const video = $('[data-camera-video]');
-  const camStatus = $('[data-camera-status]');
-  const camClose = $('[data-camera-close]');
-  let stream = null;
-  let lastCode = '';
-  let lastAt = 0;
-
-  if (camOpen && navigator.mediaDevices?.getUserMedia && window.jsQR) {
-    camOpen.hidden = false;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    const stop = () => {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-      stream = null;
-      cam.hidden = true;
-      camOpen.hidden = false;
-      camOpen.focus();
-    };
-    const tick = () => {
-      if (!stream) return;
-      if (video.readyState >= 2) {
-        const w = video.videoWidth, h = video.videoHeight;
-        canvas.width = w; canvas.height = h;
-        ctx.drawImage(video, 0, 0, w, h);
-        const found = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
-        const now = Date.now();
-        if (found && found.data && !(found.data === lastCode && now - lastAt < 5000)) {
-          lastCode = found.data; lastAt = now;
-          camStatus.textContent = 'Code found. Checking…';
-          scanInput.value = found.data;
-          $('[data-scan-form]').requestSubmit();
-          setTimeout(() => { if (stream) camStatus.textContent = 'Hold the QR code in front of the camera.'; }, 2000);
-        }
-      }
-      setTimeout(tick, 200);
-    };
-    camOpen.addEventListener('click', async () => {
-      cam.hidden = false;
-      camOpen.hidden = true;
-      camStatus.textContent = 'Starting camera…';
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        video.srcObject = stream;
-        await video.play();
-        camStatus.textContent = 'Hold the QR code in front of the camera.';
-        camClose.focus();
-        tick();
-      } catch {
-        camStatus.textContent = 'The camera couldn’t start. Allow camera access for this site, or use the USB scanner or search.';
-        stream = null;
-      }
+  // ----- Checked-in list (right side) ------------------------------------------------
+  const ci = $('[data-ci]');
+  let ciRange = ci ? ci.dataset.range : 'today';
+  async function refreshList() {
+    if (!ci) return;
+    try {
+      const res = await fetch(`/checkin/list?range=${encodeURIComponent(ciRange)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      if (!(res.headers.get('content-type') || '').includes('application/json')) return;
+      const data = await res.json();
+      $('[data-ci-list]', ci).innerHTML = data.html;
+      $('[data-ci-count]', ci).textContent = data.count;
+    } catch { /* try again on the next tick */ }
+  }
+  if (ci) {
+    ci.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-ci-range]');
+      if (!a) return;
+      e.preventDefault();
+      ciRange = a.dataset.ciRange;
+      ci.querySelectorAll('[data-ci-range]').forEach((x) => (x === a ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')));
+      history.replaceState(null, '', `/checkin?range=${ciRange}`);
+      refreshList();
     });
-    camClose.addEventListener('click', stop);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stream) stop(); });
+    // Other desks and phones check people in too: keep the list current.
+    setInterval(() => { if (!document.hidden) refreshList(); }, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshList(); });
   }
 
-  // ----- Shared with face.js ----------------------------------------------------------
+  /** Check a code read by the camera (QR card). */
+  async function submitCode(code) {
+    const form = $('[data-scan-form]');
+    if (pending || !form) return false;
+    pending = true;
+    try {
+      const fd = new FormData(form);
+      fd.set('code', code);
+      const res = await fetch(form.action, { method: 'POST', headers: { 'X-Requested-With': 'fetch', Accept: 'application/json' }, body: new URLSearchParams(fd), credentials: 'same-origin' });
+      if (!(res.headers.get('content-type') || '').includes('application/json')) { window.location.assign('/checkin'); return false; }
+      show(await res.json());
+      return true;
+    } catch {
+      showError('Couldn’t reach the gym app. Check that it is still running, then try again.');
+      return false;
+    } finally { pending = false; }
+  }
+
+  // ----- Shared with desk-camera.js ----------------------------------------------------------
   // "Search by name instead" after a face isn't recognised: the manual fallback.
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-focus-search]');
@@ -262,5 +251,5 @@
     scanInput.focus();
     scanInput.select();
   });
-  window.srfDesk = { show, showError, busy: () => pending };
+  window.srfDesk = { show, showError, submitCode, refreshList, busy: () => pending };
 })();

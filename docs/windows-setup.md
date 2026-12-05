@@ -228,7 +228,9 @@ the **Check-in desk**.
    - If nothing happens, the scanner may need to be set to “USB keyboard” mode
      with **Enter after each scan**: see its manual (usually a set-up barcode
      to scan).
-4. **Camera instead:** press **Scan with camera** and allow the camera.
+4. **Desk camera:** plug in a USB webcam facing the member. The Check-in desk
+   starts it by itself; allow the camera when Chrome or Edge asks. Hold a
+   member card up to it.
 5. **Receipt:** register a test member (Members → Register member) with a
    part payment. Open the receipt → **Print**, and also try **Download PDF**.
 
@@ -288,7 +290,7 @@ Skip this on day one if you like.
 4. **Settings → Face recognition →** tick **Use face recognition**. Save.
 5. Enrol yourself: Members → your test member → **Enrol face**. Allow the
    camera when the browser asks.
-6. On the Check-in desk press **Turn on face camera** and look at it.
+6. Open the Check-in desk and look at the camera.
 7. Work through the test in [face.md](face.md) with 3 staff members.
 
 **Check:**

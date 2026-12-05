@@ -5,7 +5,7 @@
 // so the page never reloads and the result can be spoken aloud.
 
 import { html, raw } from '../lib/html.mjs';
-import { displayDate, displayDateTime, today } from '../lib/dates.mjs';
+import { displayDate, displayDateTime, nowStamp, today } from '../lib/dates.mjs';
 import { displayName, rupees } from '../lib/format.mjs';
 import { csrfField, badge, noticeBox } from '../views/layout.mjs';
 import { avatar } from './members.mjs';
@@ -35,7 +35,7 @@ export default async function checkinRoutes(app) {
   function resultPanel(req, r) {
     if (!r) {
       return html`<div class="result result-idle"><p class="result-title">Ready</p>
-        <p>Scan a member’s QR code, place a finger on the scanner, or search by name, member ID or phone.</p></div>`;
+        <p>Members check in at the camera${req.settings.fingerprint_mode === 'mantra' || req.settings.fingerprint_mode === 'test' ? ' or the fingerprint scanner' : ''}. If someone isn’t recognised, search for them below.</p></div>`;
     }
     if (r.kind === 'search') return searchPanel(req, r);
     if (r.kind === 'notice') return html`<div class="result result-idle">${noticeBox(r.notice)}</div>`;
@@ -106,98 +106,140 @@ export default async function checkinRoutes(app) {
     </div>`;
   }
 
-  function recentList() {
-    const rows = db.prepare(`SELECT e.*, m.name FROM access_events e LEFT JOIN members m ON m.member_id = e.member_id
-      WHERE e.at >= ? ORDER BY e.id DESC LIMIT 12`).all(today());
-    if (!rows.length) return html`<p class="muted">Nothing at the desk yet today.</p>`;
-    return html`<ol class="recent-list">${rows.map((e) => html`<li>
-      <span class="badge badge-${OUTCOME_TONE[e.outcome]}">${OUTCOME_LABEL[e.outcome]}</span>
-      <span class="grow">${e.member_id ? html`<a href="/members/${e.member_id}">${displayName(e.name) || e.member_id}</a>` : html`<span class="muted">Unknown</span>`}${e.test ? html` <span class="badge badge-muted">Test</span>` : ''}</span>
-      <span class="muted nowrap">${METHOD_LABEL[e.method]} · ${displayDateTime(e.at).split(', ')[1]}</span>
-    </li>`)}</ol>`;
+  // ----- Checked-in list (right-hand side) -------------------------------------------
+  const RANGES = { session: 'Since you signed in', hour: 'Last hour', today: 'Today' };
+  const rangeOf = (v) => (RANGES[v] ? v : 'today');
+  function sinceFor(req, range) {
+    if (range === 'hour') return nowStamp(new Date(Date.now() - 3600_000));
+    if (range === 'session') {
+      const s = req.sessionHash ? db.prepare('SELECT created_at FROM sessions WHERE id_hash = ?').get(req.sessionHash) : null;
+      if (s?.created_at) return s.created_at;
+    }
+    return today();
+  }
+  const LIST_MAX = 100;
+
+  function checkedIn(req, range) {
+    const since = sinceFor(req, range);
+    const soonDays = soonDaysOf(req.settings);
+    const totals = db.prepare(`SELECT count(*) n, count(DISTINCT member_id) m FROM attendances WHERE check_in >= ?`).get(since);
+    const rows = db.prepare(`SELECT a.id, a.check_in, a.method, a.override_reason, m.member_id, m.name, m.photo_path, m.updated_at, m.expiration_date, m.status,
+        (SELECT coalesce(sum(b.balance), 0) FROM membership_balances b WHERE b.member_id = m.member_id AND b.balance > 0) due
+      FROM attendances a JOIN members m ON m.member_id = a.member_id WHERE a.check_in >= ? ORDER BY a.check_in DESC, a.id DESC LIMIT ${LIST_MAX}`).all(since);
+    const body = !rows.length ? html`<p class="ci-empty">No one has checked in ${range === 'hour' ? 'in the last hour' : range === 'session' ? 'since you signed in' : 'yet today'}.</p>`
+      : html`<ol class="ci-list">${rows.map((r) => {
+        const st = memberStatus(r, { soonDays });
+        return html`<li class="ci-row">
+          ${avatar(r)}
+          <div class="ci-who"><a href="/members/${r.member_id}">${displayName(r.name) || r.member_id}</a>
+            <span class="ci-sub">${METHOD_LABEL[r.method] ?? 'Desk'}${r.override_reason ? ' · override' : ''}${st === 'expiring' ? ` · ends ${displayDate(r.expiration_date)}` : ''}</span></div>
+          ${r.due > 0 ? html`<span class="badge badge-warn">Due ${rupees(r.due)}</span>` : ''}
+          <time class="ci-time" datetime="${r.check_in.replace(' ', 'T').slice(0, 19)}">${displayDateTime(r.check_in).split(', ').pop()}</time>
+        </li>`;
+      })}</ol>${totals.n > LIST_MAX ? html`<p class="hint"><a href="/attendance">See all ${totals.n} check-ins</a></p>` : ''}`;
+    return { count: totals.n, members: totals.m, html: body };
+  }
+
+  function listPanel(req, range) {
+    const list = checkedIn(req, range);
+    return html`<section class="panel ci-panel" aria-labelledby="h-ci" data-ci data-range="${range}">
+      <div class="ci-head">
+        <h2 id="h-ci">Checked in <span class="ci-count" data-ci-count>${list.count}</span></h2>
+        <a href="/attendance/access-log">Desk log</a>
+      </div>
+      <nav aria-label="Show check-ins from"><ul class="chips chips-sm">${Object.entries(RANGES).map(([k, l]) => html`<li><a href="/checkin?range=${k}" data-ci-range="${k}" ${k === range ? raw('aria-current="true"') : ''}>${l}</a></li>`)}</ul></nav>
+      <div data-ci-list>${list.html}</div>
+    </section>`;
   }
 
   function deskPage(req, reply, result, code = 200) {
     const mode = req.settings.fingerprint_mode;
     const face = faceSettings(req.settings);
     const fpOn = mode === 'mantra' || mode === 'test';
+    const range = rangeOf(req.query?.range);
     const testFingers = mode === 'test' ? db.prepare(`SELECT e.member_id, m.name FROM biometric_enrollments e JOIN members m USING (member_id)
       WHERE e.provider = 'test' AND e.revoked_at IS NULL ORDER BY m.name`).all() : [];
+    const lookFor = face.on ? 'Look at the camera, or hold up your QR card.' : 'Hold your QR card up to the camera.';
     return reply.code(code).page({
       title: 'Check-in desk', active: 'checkin',
       body: html`
         ${mode === 'test' ? html`<div class="notice notice-warn" role="note"><strong>Fingerprint test mode.</strong> No scanner is used and test check-ins are not counted as attendance. An owner can change this in Settings.</div>` : ''}
-        <div class="desk">
-          <div class="desk-inputs">
-            <section class="panel desk-scan" aria-labelledby="h-scan">
-              <h2 id="h-scan">Scan or search</h2>
-              <form method="post" action="/checkin" data-desk data-scan-form novalidate>${csrfField(req)}
-                <div class="field">
-                  <label for="f-code">QR code, name, member ID or phone</label>
-                  <p class="hint" id="f-code-hint">A USB QR scanner types here by itself. Keep this box selected.</p>
-                  <input id="f-code" name="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="f-code-hint" autofocus data-scan-input>
+        <div class="desk2">
+          <div class="desk2-main">
+            <section class="viewfinder" aria-labelledby="h-cam" data-cam data-csrf="${req.csrf}" data-face="${face.on ? 'on' : 'off'}" data-live-check="${face.liveCheck ? 'on' : 'off'}">
+              <h2 id="h-cam" class="visually-hidden">Camera</h2>
+              <div class="vf-screen" data-vf-screen data-tone="">
+                <video data-cam-video playsinline muted aria-label="Camera preview. ${face.on ? 'Faces and QR cards' : 'QR cards'} are read automatically."></video>
+                <div class="vf-frame" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                <div class="vf-flash" data-vf-flash aria-hidden="true"></div>
+                <div class="vf-off" data-cam-off>
+                  <p class="vf-off-title">Camera is off</p>
+                  <p data-cam-message>The camera needs JavaScript. Use the search box below.</p>
+                  <button class="btn btn-primary" type="button" data-cam-start hidden>Start camera</button>
                 </div>
-                <div class="btn-row"><button class="btn btn-primary" type="submit">Check</button>
-                  <button class="btn" type="button" data-camera-open hidden>Scan with camera</button></div>
-              </form>
-              <div class="camera" data-camera hidden>
-                <video data-camera-video playsinline muted aria-label="Camera preview for QR scanning"></video>
-                <p class="hint" data-camera-status role="status">Starting camera…</p>
-                <button class="btn" type="button" data-camera-close>Stop camera</button>
+                <p class="vf-status" data-cam-status>${lookFor}</p>
+              </div>
+              <div class="vf-bar">
+                <span class="vf-live" data-cam-live hidden><span class="vf-dot" aria-hidden="true"></span> Scanning ${face.on ? 'faces and QR codes' : 'QR codes'}</span>
+                <span class="grow"></span>
+                ${!face.on && req.user.role === 'owner' ? html`<a class="vf-link" href="/settings#face">Turn on face recognition</a>` : ''}
+                <button class="btn btn-sm vf-btn" type="button" data-cam-pause hidden aria-pressed="false">Pause camera</button>
               </div>
             </section>
-            ${face.on ? html`<section class="panel" aria-labelledby="h-face" data-face-desk data-csrf="${req.csrf}" data-live-check="${face.liveCheck ? 'on' : 'off'}">
-              <h2 id="h-face">Face</h2>
-              <noscript><p class="hint">Face check-in needs JavaScript. Use QR or search.</p></noscript>
-              <div class="face-stage" data-face-stage hidden>
-                <video data-face-video playsinline muted aria-label="Camera preview for face check-in"></video>
-              </div>
-              <p class="hint" data-face-status role="status">Turn the camera on, then members just look at it. If someone isn’t recognised, search for them by name.</p>
-              <div class="btn-row">
-                <button class="btn btn-primary" type="button" data-face-start>Turn on face camera</button>
-                <button class="btn" type="button" data-face-stop hidden>Stop</button>
-              </div>
-            </section>` : req.user.role === 'owner' ? html`<p class="hint">Face recognition is off. <a href="/settings#face">Turn it on in Settings</a>.</p>` : ''}
-            ${fpOn ? html`<section class="panel" aria-labelledby="h-finger">
-              <h2 id="h-finger">Fingerprint</h2>
-              <p class="hint" data-fp-status role="status">${mode === 'test' ? 'Test mode: choose whose finger to simulate.' : 'Press the button, then place a finger on the scanner.'}</p>
-              <form method="post" action="/checkin/fingerprint" data-desk data-fp-form>${csrfField(req)}
-                ${mode === 'test' ? html`<div class="field"><label for="f-simulate">Simulate</label>
-                  <select id="f-simulate" name="simulate">
-                    ${testFingers.map((t) => html`<option value="${t.member_id}">${displayName(t.name)} (test enrolment)</option>`)}
-                    <option value="unknown">A finger that isn’t enrolled</option>
-                    <option value="timeout">No finger placed (timeout)</option>
-                    <option value="no_device">Scanner unplugged</option>
-                  </select></div>` : ''}
-                <div class="btn-row"><button class="btn btn-primary" type="submit" data-fp-button>Scan finger</button></div>
-              </form>
-              <div class="field-check" data-fp-auto-wrap hidden>
-                <input type="checkbox" id="f-fp-auto" data-fp-auto>
-                <label for="f-fp-auto">Keep the scanner listening</label>
-                <p class="hint">Checks each finger as it’s placed, like a standalone machine. Stops if the scanner has a problem.</p>
-              </div>
-            </section>` : req.user.role === 'owner' ? html`<p class="hint">Fingerprint check-in is off. <a href="/settings#fingerprint">Set it up in Settings</a>.</p>` : ''}
-            <section class="panel" aria-labelledby="h-sound" data-sound-panel hidden>
-              <h2 id="h-sound">Announcements</h2>
-              ${req.settings.announce === 'on' ? html`
-                <p class="hint" data-sound-status>Browsers only play sound after someone has used the page. Turn it on once when the desk opens.</p>
-                <button class="btn" type="button" data-sound-on aria-pressed="false">Turn on sound</button>` : html`<p class="hint">Spoken announcements are off in Settings.</p>`}
-            </section>
-          </div>
-          <div class="desk-result">
-            <section aria-labelledby="h-result" class="panel desk-res">
+
+            <section aria-labelledby="h-result" class="desk-res">
               <h2 id="h-result" class="visually-hidden">Result</h2>
               <div data-result aria-live="polite" aria-atomic="true">${resultPanel(req, result)}</div>
             </section>
-            <section class="panel" aria-labelledby="h-recent">
-              <div class="panel-head"><h2 id="h-recent">Today at the desk</h2><a href="/attendance/access-log">Full log</a></div>
-              <div data-recent>${recentList()}</div>
+
+            <section class="panel desk-scan" aria-labelledby="h-scan">
+              <h2 id="h-scan">Search or type a code</h2>
+              <form method="post" action="/checkin" data-desk data-scan-form novalidate>${csrfField(req)}
+                <div class="scan-row">
+                  <div class="field grow">
+                    <label for="f-code">Name, phone, member ID or QR code</label>
+                    <p class="hint" id="f-code-hint">A USB QR scanner types here by itself. Use this when the camera doesn’t recognise someone.</p>
+                    <input id="f-code" name="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="f-code-hint" data-scan-input>
+                  </div>
+                  <button class="btn btn-primary" type="submit">Check</button>
+                </div>
+              </form>
             </section>
+
+            <div class="desk-tools">
+              ${fpOn ? html`<section class="panel" aria-labelledby="h-finger">
+                <h2 id="h-finger">Fingerprint</h2>
+                <p class="hint" data-fp-status role="status">${mode === 'test' ? 'Test mode: choose whose finger to simulate.' : 'Press the button, then place a finger on the scanner.'}</p>
+                <form method="post" action="/checkin/fingerprint" data-desk data-fp-form>${csrfField(req)}
+                  ${mode === 'test' ? html`<div class="field"><label for="f-simulate">Simulate</label>
+                    <select id="f-simulate" name="simulate">
+                      ${testFingers.map((t) => html`<option value="${t.member_id}">${displayName(t.name)} (test enrolment)</option>`)}
+                      <option value="unknown">A finger that isn’t enrolled</option>
+                      <option value="timeout">No finger placed (timeout)</option>
+                      <option value="no_device">Scanner unplugged</option>
+                    </select></div>` : ''}
+                  <div class="btn-row"><button class="btn btn-primary" type="submit" data-fp-button>Scan finger</button></div>
+                </form>
+                <div class="field-check" data-fp-auto-wrap hidden>
+                  <input type="checkbox" id="f-fp-auto" data-fp-auto>
+                  <label for="f-fp-auto">Keep the scanner listening</label>
+                  <p class="hint">Checks each finger as it’s placed, like a standalone machine. Stops if the scanner has a problem.</p>
+                </div>
+              </section>` : ''}
+              <section class="panel" aria-labelledby="h-sound" data-sound-panel hidden>
+                <h2 id="h-sound">Announcements</h2>
+                ${req.settings.announce === 'on' ? html`
+                  <p class="hint" data-sound-status>Browsers only play sound after someone has used the page. Turn it on once when the desk opens.</p>
+                  <button class="btn" type="button" data-sound-on aria-pressed="false">Turn on sound</button>` : html`<p class="hint">Spoken announcements are off in Settings.</p>`}
+              </section>
+            </div>
           </div>
+
+          <aside class="desk2-side">${listPanel(req, range)}</aside>
         </div>
         <script src="/static/vendor/jsQR.js" defer></script>
         <script src="/static/desk.js" defer></script>
-        ${face.on ? html`<script type="module" src="/static/face.js"></script>` : ''}`,
+        <script type="module" src="/static/desk-camera.js"></script>`,
     });
   }
 
@@ -209,7 +251,6 @@ export default async function checkinRoutes(app) {
         tone: result?.outcome ? OUTCOME_TONE[result.outcome] : null,
         say: d && req.settings.announce === 'on' ? d.say : '',
         html: String(resultPanel(req, result)),
-        recent: String(recentList()),
       });
     }
     return deskPage(req, reply, result, code);
@@ -251,8 +292,7 @@ export default async function checkinRoutes(app) {
       // Show the same result again with the error on the reason box.
       if (wantsJson(req)) {
         return reply.code(422).send({ outcome: decision.outcome, tone: OUTCOME_TONE[decision.outcome], say: '',
-          html: String(html`<div class="result result-${OUTCOME_TONE[decision.outcome]}"><p class="result-title">${describe(decision).title}</p>${overrideForm(req, decision, 'Give a reason of at least 3 characters.')}</div>`),
-          recent: String(recentList()) });
+          html: String(html`<div class="result result-${OUTCOME_TONE[decision.outcome]}"><p class="result-title">${describe(decision).title}</p>${overrideForm(req, decision, 'Give a reason of at least 3 characters.')}</div>`) });
       }
       return deskPage(req, reply, { ...decision, canOverride: false, reasonText: 'Override not recorded: give a reason of at least 3 characters.' }, 422);
     }
@@ -280,19 +320,25 @@ export default async function checkinRoutes(app) {
         return reply.code(e.code === 'capture_timeout' ? 200 : 503).send({
           outcome: e.code === 'capture_timeout' ? 'idle' : 'error', code: e.code, message: e.message, say: '',
           html: String(html`<div class="result result-${e.code === 'capture_timeout' ? 'idle' : 'bad'}">${noticeBox({ kind: e.code === 'capture_timeout' ? 'info' : 'error', text: e.message })}</div>`),
-          recent: String(recentList()),
-        });
+          });
       }
       return deskPage(req, reply, { kind: 'notice', notice: { kind: e.code === 'capture_timeout' ? 'info' : 'error', text: e.message } }, e.code === 'capture_timeout' ? 200 : 503);
     }
   });
 
+  // The checked-in list, refreshed by the desk after each result and every few seconds.
+  app.get('/checkin/list', async (req, reply) => {
+    const range = rangeOf(req.query.range);
+    const list = checkedIn(req, range);
+    return reply.header('Cache-Control', 'no-store').send({ range, count: list.count, html: String(list.html) });
+  });
+
   // Face check-in: the browser sends face codes from a few consecutive frames (JSON only).
   app.post('/checkin/face', async (req, reply) => {
     const fs = faceSettings(req.settings);
-    if (!fs.on) return reply.code(409).send({ outcome: 'error', message: 'Face recognition is turned off in Settings.', say: '', html: '', recent: String(recentList()) });
+    if (!fs.on) return reply.code(409).send({ outcome: 'error', message: 'Face recognition is turned off in Settings.', say: '', html: '' });
     const probes = parseDescriptors(req.body?.descriptors, PROBE_SAMPLES);
-    if (!probes) return reply.code(422).send({ outcome: 'error', message: 'The camera reading was incomplete.', say: '', html: '', recent: String(recentList()) });
+    if (!probes) return reply.code(422).send({ outcome: 'error', message: 'The camera reading was incomplete.', say: '', html: '' });
     const r = identifyFace(db, probes, fs);
     if (!r.memberId) {
       // Logged without the nearest member: a near miss is not evidence of who it was.

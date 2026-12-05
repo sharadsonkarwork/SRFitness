@@ -9,8 +9,8 @@ recognised, staff check the member in by name, phone or QR, as before.
    **Enrol face**. Read the consent statement on screen, tick the box only if
    the member agrees, then press **Start camera and enrol**. The member looks at
    the camera for a few seconds.
-2. **At the desk.** On **Check-in desk**, press **Turn on face camera** once.
-   Members step up and look at the camera. In about a second the screen shows
+2. **At the desk.** Open **Check-in desk**. The camera on the left starts by
+   itself and keeps scanning (QR cards too). Members step up and look at it. In about a second the screen shows
    **Access granted**, **Membership expired** or **Access denied**, with the
    same sounds and rules as QR check-in.
 3. **Not recognised.** The screen says **Face not recognised** with a

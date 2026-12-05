@@ -5,7 +5,7 @@ off: double-click **SR Fitness** to start it again.
 
 ## Checking members in
 
-Use **Check-in desk** (left menu). Keep it open all day.
+Use **Check-in desk** (left menu). Keep it open all day on the desk PC.
 
 | You see and hear | What it means | What to do |
 |---|---|---|
@@ -16,13 +16,18 @@ Use **Check-in desk** (left menu). Keep it open all day.
 | Red: **Access denied**, “archived” | Member hasn’t come for 6+ months and was archived | Open the member → **Restore member** → **Renew**. |
 | “Scanner problem” | Fingerprint scanner not working | Use their QR card or search by name. Tell the owner. |
 
-- **QR card:** the scanner fills the box by itself. If it doesn’t, click in
+- **USB QR scanner:** it fills the search box by itself. If it doesn’t, click in
   the box first.
 - **No card:** type their name, phone number or member ID, press Check,
   check the photo, then press **Check in**.
-- **Face:** if face recognition is on, press **Turn on face camera** once
-  when the desk opens. Members just look at the camera. If it says **Face not
-  recognised**, press **Search by name instead** and check them in by name.
+- **Camera:** the camera on the left starts by itself and keeps scanning.
+  Members hold up their QR card, or just look at it if face recognition is on.
+  The picture flashes green, amber or red and shows the result. If it says
+  **Face not recognised**, press **Search by name instead**. If the browser asks
+  to use the camera, choose **Allow**. **Pause camera** turns it off.
+- **Who's in:** the list on the right shows everyone checked in. Switch
+  between **Since you signed in**, **Last hour** and **Today**. It updates by
+  itself, including check-ins at other desks.
 - **No sound:** press **Turn on sound** on the desk screen, and check the
   speaker volume.
 

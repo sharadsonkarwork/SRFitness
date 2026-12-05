@@ -126,7 +126,7 @@ test('desk: spoken results for QR scans, search, and staff override', async () =
     await c.login('desk');
     const page = await c.get('/checkin');
     assert.equal(page.statusCode, 200);
-    assert.match(page.body, /QR code, name, member ID or phone/);
+    assert.match(page.body, /Name, phone, member ID or QR code/);
 
     const ok = await json(c, '/checkin', { code: qrOf(s.db, ACTIVE) });
     assert.equal(ok.outcome, 'granted');

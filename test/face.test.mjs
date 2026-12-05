@@ -152,3 +152,23 @@ test('profile always shows the face option; points to Settings when off', async 
     assert.match((await c.get(`/members/${A}`)).body, new RegExp(`href="/members/${A}/face">Enrol face`));
   } finally { await s.done(); }
 });
+
+test('desk: checked-in list for today, the last hour and this sign-in', async () => {
+  const s = await setup({ faceMode: 'off' });
+  try {
+    const page = await s.c.get('/checkin');
+    assert.match(page.body, /data-cam /);
+    assert.match(page.body, /No one has checked in yet today/);
+    const r = await s.c.post('/checkin', { member_id: A });
+    assert.equal(r.statusCode, 200);
+    for (const range of ['today', 'hour', 'session']) {
+      const res = await s.c.get(`/checkin/list?range=${range}`);
+      const j = JSON.parse(res.body);
+      assert.equal(j.range, range);
+      assert.equal(j.count, 1, range);
+      assert.match(j.html, /Asha Verma/);
+    }
+    assert.equal(JSON.parse((await s.c.get('/checkin/list?range=bogus')).body).range, 'today');
+    assert.match((await s.c.get('/checkin?range=hour')).body, /data-ci-range="hour" aria-current="true"/);
+  } finally { await s.done(); }
+});
