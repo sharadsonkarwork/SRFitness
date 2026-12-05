@@ -2,7 +2,7 @@ import { html, raw } from '../lib/html.mjs';
 import { addDays, displayDate, displayDateTime, today } from '../lib/dates.mjs';
 import { count, displayName } from '../lib/format.mjs';
 import { audit } from '../lib/audit.mjs';
-import { pagination, emptyState } from '../views/layout.mjs';
+import { pagination, paging, emptyState } from '../views/layout.mjs';
 import { barChart } from '../views/charts.mjs';
 import { csvResponse, dateParam } from './util.mjs';
 
@@ -38,11 +38,11 @@ export default async function attendanceRoutes(app) {
     const q = req.query.q ?? '';
     const { sql, params } = attendanceQuery({ from, to, q });
     const totals = db.prepare(`SELECT count(*) n, count(DISTINCT a.member_id) members ${sql}`).get(params);
-    const per = 100;
-    const pages = Math.max(1, Math.ceil(totals.n / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
-    const rows = db.prepare(`SELECT a.id, a.check_in, a.member_id, a.method, a.override_reason, u.display_name recorded_by_name, m.name ${sql.replace('WHERE', 'LEFT JOIN users u ON u.id = a.recorded_by WHERE')} ORDER BY a.check_in DESC LIMIT ${per} OFFSET ${(page - 1) * per}`).all(params);
-    const daily = from !== to ? db.prepare(`SELECT date(a.check_in) d, count(*) n, count(DISTINCT a.member_id) u ${sql} GROUP BY 1 ORDER BY 1 DESC LIMIT 62`).all(params) : [];
+    const pg = paging(req.query, totals.n);
+    const rows = db.prepare(`SELECT a.id, a.check_in, a.member_id, a.method, a.override_reason, u.display_name recorded_by_name, m.name ${sql.replace('WHERE', 'LEFT JOIN users u ON u.id = a.recorded_by WHERE')} ORDER BY a.check_in DESC LIMIT ${pg.per} OFFSET ${pg.offset}`).all(params);
+    const dayCount = from !== to ? db.prepare(`SELECT count(DISTINCT date(a.check_in)) n ${sql}`).get(params).n : 0;
+    const dpg = paging(req.query, dayCount, { key: 'dpage', per: 14, sizes: null });
+    const daily = dayCount ? db.prepare(`SELECT date(a.check_in) d, count(*) n, count(DISTINCT a.member_id) u ${sql} GROUP BY 1 ORDER BY 1 DESC LIMIT ${dpg.per} OFFSET ${dpg.offset}`).all(params) : [];
     const last = db.prepare('SELECT max(check_in) t FROM attendances').get().t;
     const hourRows = db.prepare(`SELECT CAST(substr(a.check_in, 12, 2) AS INTEGER) h, count(*) n ${sql} GROUP BY 1`).all(params);
     const byHour = new Map(hourRows.map((r) => [r.h, r.n]));
@@ -71,16 +71,18 @@ export default async function attendanceRoutes(app) {
           ${barChart({ id: 'hours', title: 'Check-ins by hour of day', data: Array.from({ length: 19 }, (_, i) => i + 5).map((h) => ({ label: `${hourLabel(h)} to ${hourLabel((h + 1) % 24)}`, short: hourLabel(h).replace(' ', ''), value: byHour.get(h) ?? 0 })) })}
           ${[0, 1, 2, 3, 4].some((h) => byHour.get(h)) ? html`<p class="hint">Also ${count([0, 1, 2, 3, 4].reduce((s, h) => s + (byHour.get(h) ?? 0), 0))} check-ins between midnight and 5 am.</p>` : ''}
         </section>` : ''}
-        ${daily.length ? html`<section class="panel"><h2>By day</h2><div class="table-wrap"><table>
+        ${daily.length ? html`<section class="panel" id="by-day" aria-labelledby="h-by-day"><h2 id="h-by-day">By day</h2><div class="table-wrap"><table>
           <thead><tr><th scope="col">Date</th><th scope="col" class="num">Check-ins</th><th scope="col" class="num">Members</th></tr></thead>
-          <tbody>${daily.map((d) => html`<tr><td><a href="/attendance?${new URLSearchParams({ ...query, from: d.d, to: d.d })}">${displayDate(d.d)}</a></td><td class="num">${d.n}</td><td class="num">${d.u}</td></tr>`)}</tbody></table></div></section>` : ''}
+          <tbody>${daily.map((d) => html`<tr><td><a href="/attendance?${new URLSearchParams({ ...query, from: d.d, to: d.d })}">${displayDate(d.d)}</a></td><td class="num">${d.n}</td><td class="num">${d.u}</td></tr>`)}</tbody></table></div>
+          ${pagination({ ...dpg, query: { ...query, page: pg.page, per: pg.per !== pg.defaultPer ? pg.per : '' }, path: '/attendance', noun: 'days', anchor: '#by-day' })}</section>` : ''}
         ${rows.length === 0 ? emptyState('No check-ins in this range', last ? `The most recent check-in on record is ${displayDateTime(last)}.` : 'No attendance has been recorded yet.') : html`
-        <div class="table-wrap"><table class="table-responsive">
+        <div class="table-wrap" id="visits"><table class="table-responsive">
+          <caption class="visually-hidden">Check-ins, page ${pg.page} of ${pg.pages}</caption>
           <thead><tr><th scope="col">Time</th><th scope="col">Member</th><th scope="col">Member ID</th><th scope="col">Method</th></tr></thead>
           <tbody>${rows.map((r) => html`<tr><td data-label="Time" class="nowrap">${displayDateTime(r.check_in)}</td><td data-label="Member"><a href="/members/${r.member_id}">${displayName(r.name)}</a></td><td data-label="Member ID" class="mono">${r.member_id}</td>
             <td data-label="Method">${METHOD[r.method ?? 'unknown']}${r.override_reason ? html` <span class="badge badge-warn">Override</span> <span class="muted">${r.override_reason} (${r.recorded_by_name})</span>` : ''}</td></tr>`)}</tbody>
         </table></div>
-        ${pagination({ page, pages, total: totals.n, query, path: '/attendance', noun: 'check-ins' })}`}`,
+        ${pagination({ ...pg, query: { ...query, dpage: dpg.page > 1 ? dpg.page : '' }, path: '/attendance', noun: 'check-ins' })}`}`,
     });
   });
 
@@ -95,11 +97,9 @@ export default async function attendanceRoutes(app) {
     const params = { from, to: addDays(to, 1), outcome };
     const counts = Object.fromEntries(db.prepare(`SELECT outcome, count(*) n FROM access_events e WHERE e.at >= @from AND e.at < @to ${showTests ? '' : 'AND e.test = 0'} GROUP BY 1`).all(params).map((r) => [r.outcome, r.n]));
     const total = db.prepare(`SELECT count(*) n FROM access_events e WHERE ${where.join(' AND ')}`).get(params).n;
-    const per = 100;
-    const pages = Math.max(1, Math.ceil(total / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
+    const pg = paging(req.query, total);
     const rows = db.prepare(`SELECT e.*, m.name, u.display_name staff FROM access_events e LEFT JOIN members m ON m.member_id = e.member_id
-      LEFT JOIN users u ON u.id = e.user_id WHERE ${where.join(' AND ')} ORDER BY e.id DESC LIMIT ${per} OFFSET ${(page - 1) * per}`).all(params);
+      LEFT JOIN users u ON u.id = e.user_id WHERE ${where.join(' AND ')} ORDER BY e.id DESC LIMIT ${pg.per} OFFSET ${pg.offset}`).all(params);
     const query = Object.fromEntries(Object.entries({ from, to, outcome, tests: showTests ? '1' : '' }).filter(([, v]) => v));
     return reply.page({
       title: 'Access log', active: 'attendance', crumbs: [{ href: '/attendance', label: 'Attendance' }],
@@ -116,7 +116,8 @@ export default async function attendanceRoutes(app) {
           <button class="btn btn-primary" type="submit">Show</button>
         </form>
         ${rows.length === 0 ? emptyState('Nothing in this range', 'Attempts at the check-in desk appear here.') : html`
-        <div class="table-wrap"><table class="table-responsive">
+        <div class="table-wrap" id="visits"><table class="table-responsive">
+          <caption class="visually-hidden">Check-ins, page ${pg.page} of ${pg.pages}</caption>
           <thead><tr><th scope="col">Time</th><th scope="col">Result</th><th scope="col">Member</th><th scope="col">Method</th><th scope="col">Detail</th><th scope="col">Staff</th></tr></thead>
           <tbody>${rows.map((e) => html`<tr>
             <td data-label="Time" class="nowrap">${displayDateTime(e.at)}</td>
@@ -127,7 +128,7 @@ export default async function attendanceRoutes(app) {
             <td data-label="Staff">${e.staff ?? ''}</td>
           </tr>`)}</tbody>
         </table></div>
-        ${pagination({ page, pages, total, query, path: '/attendance/access-log', noun: 'attempts' })}`}`,
+        ${pagination({ ...pg, query, path: '/attendance/access-log', noun: 'attempts' })}`}`,
     });
   });
 

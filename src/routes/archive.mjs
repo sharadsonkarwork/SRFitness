@@ -5,10 +5,9 @@ import { displayDate, displayDateTime } from '../lib/dates.mjs';
 import { count, displayName } from '../lib/format.mjs';
 import { archiveMonthsOf, eraseMembers, findInactive } from '../lib/archive.mjs';
 import { runArchive, runBackup, lastRun } from '../lib/jobs.mjs';
-import { csrfField, emptyState, errorSummary, field, pagination, person } from '../views/layout.mjs';
+import { csrfField, emptyState, errorSummary, field, pagination, paging, person } from '../views/layout.mjs';
 import { PHOTO_DIR } from './members.mjs';
 
-const PER_PAGE = 50;
 const VIEWS = { archived: 'Archived', erased: 'Details erased' };
 
 export const ARCHIVE_NOTICES = {
@@ -31,12 +30,12 @@ export default async function archiveRoutes(app) {
     const pending = findInactive(db, { months }).ids.length;
     const counts = db.prepare(`SELECT sum(erased_at IS NULL) archived, sum(erased_at IS NOT NULL) erased FROM members WHERE status = 'archived'`).get();
     const total = (view === 'erased' ? counts.erased : counts.archived) ?? 0;
-    const pages = Math.max(1, Math.ceil(total / PER_PAGE));
-    const page = Math.min(pages, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+    const pg = paging(req.query, total);
+    const { page, pages } = pg;
     const rows = db.prepare(`SELECT m.member_id, m.name, m.archived_at, m.archived_reason, m.erased_at, m.expiration_date,
         (SELECT max(check_in) FROM attendances a WHERE a.member_id = m.member_id) last_visit
       FROM members m WHERE m.status = 'archived' AND m.erased_at IS ${view === 'erased' ? 'NOT ' : ''}NULL
-      ORDER BY m.archived_at DESC, m.member_id LIMIT ? OFFSET ?`).all(PER_PAGE, (page - 1) * PER_PAGE);
+      ORDER BY m.archived_at DESC, m.member_id LIMIT ? OFFSET ?`).all(pg.per, pg.offset);
     const last = lastRun(db, 'archive');
 
     return reply.page({
@@ -62,7 +61,7 @@ export default async function archiveRoutes(app) {
             <thead><tr><th scope="col">Member ID</th><th scope="col">Erased</th><th scope="col">Last visit</th></tr></thead>
             <tbody>${rows.map((m) => html`<tr><td data-label="Member ID"><a class="mono" href="/members/${m.member_id}">${m.member_id}</a></td><td data-label="Erased">${displayDateTime(m.erased_at)}</td><td data-label="Last visit">${m.last_visit ? displayDate(m.last_visit) : '—'}</td></tr>`)}</tbody>
           </table></div>
-          ${pagination({ page, pages, total, query: { view }, path: '/archive', noun: 'members' })}`
+          ${pagination({ ...pg, query: { view }, path: '/archive', noun: 'members' })}`
         : html`
           <form method="post" action="/archive/erase">${csrfField(req)}
             <div class="panel-head">
@@ -88,7 +87,7 @@ export default async function archiveRoutes(app) {
               </tr>`)}</tbody>
             </table></div>
           </form>
-          ${pagination({ page, pages, total, query: { view }, path: '/archive', noun: 'archived members' })}`}`,
+          ${pagination({ ...pg, query: { view }, path: '/archive', noun: 'archived members' })}`}`,
     });
   });
 

@@ -13,7 +13,7 @@ import {
   soonDaysOf, normalisePhone, isValidPhone, newQrToken, validateMoney,
 } from '../lib/memberships.mjs';
 import { listMembers, memberCounts, memberBalance, MEMBER_FILTERS, MEMBER_SORTS } from '../lib/queries.mjs';
-import { csrfField, errorSummary, field, badge, pagination, emptyState, person, initials, tint } from '../views/layout.mjs';
+import { csrfField, errorSummary, field, badge, pagination, paging, PAGE_SIZES, emptyState, person, initials, tint } from '../views/layout.mjs';
 import { revokeAll } from './biometrics.mjs';
 import { csvResponse } from './util.mjs';
 
@@ -92,9 +92,10 @@ export default async function memberRoutes(app) {
   app.get('/members', async (req, reply) => {
     const soonDays = soonDaysOf(req.settings);
     const { q = '', filter = 'all', sort = 'name', dir = 'asc', page = 1 } = req.query;
-    const r = listMembers(db, { q, filter, sort, dir, page, soonDays });
+    const per = PAGE_SIZES.includes(Number(req.query.per)) ? Number(req.query.per) : PAGE_SIZES[0];
+    const r = listMembers(db, { q, filter, sort, dir, page, perPage: per, soonDays });
     const counts = memberCounts(db, { soonDays });
-    const base = { q, filter: r.filter, sort: r.sort, dir: r.dir };
+    const base = { q, filter: r.filter, sort: r.sort, dir: r.dir, per: per === PAGE_SIZES[0] ? '' : per };
     const qs = (o) => '/members?' + new URLSearchParams(Object.fromEntries(Object.entries({ ...base, ...o }).filter(([, v]) => v !== '' && v != null)));
     const sortHeader = (key, label, cls = '') => {
       const activeSort = r.sort === key;
@@ -152,7 +153,7 @@ export default async function memberRoutes(app) {
             </tbody>
           </table>
         </div>
-        ${pagination({ page: r.page, pages: r.pages, total: r.total, query: base, path: '/members', noun: 'members' })}`}`,
+        ${pagination({ page: r.page, pages: r.pages, total: r.total, per, defaultPer: PAGE_SIZES[0], sizes: PAGE_SIZES, query: base, path: '/members', noun: 'members' })}`}`,
     });
   });
 
@@ -266,6 +267,8 @@ export default async function memberRoutes(app) {
     const visitStats = db.prepare(`SELECT count(*) n, sum(check_in >= ?) last30 FROM attendances WHERE member_id = ?`).get(addDays(today(), -30), m.member_id);
     const issues = owner ? db.prepare(`SELECT * FROM data_issues WHERE entity = 'member' AND entity_id = ? AND status = 'open'`).all(m.member_id) : [];
     const totalPaid = payments.reduce((s, p) => s + (p.amount ?? 0), 0);
+    const periodPg = paging(req.query, periods.length, { key: 'periods', per: 5, sizes: null });
+    const payPg = paging(req.query, payments.length, { key: 'pays', per: 10, sizes: null });
     const receiptId = Number(req.query.receipt) || null;
     const legacyExpiryDiffers = m.legacy_expiration_date && m.legacy_expiration_date !== m.expiration_date;
 
@@ -319,13 +322,13 @@ export default async function memberRoutes(app) {
           </section>`}
         </div>
 
-        <section class="panel" aria-labelledby="h-periods">
+        <section class="panel" id="periods" aria-labelledby="h-periods">
           <div class="panel-head"><h2 id="h-periods">Membership periods</h2>
             ${m.status !== 'archived' ? html`<a href="/members/${m.member_id}/renew">Renew membership</a>` : ''}</div>
           ${periods.length === 0 ? html`<p class="muted">No membership periods recorded.</p>` : html`
           <div class="table-wrap"><table class="table-responsive">
             <thead><tr><th scope="col">Plan</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col" class="num">Due</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-            <tbody>${periods.map((p) => html`<tr>
+            <tbody>${periods.slice(periodPg.offset, periodPg.offset + periodPg.per).map((p) => html`<tr>
               <td data-label="Plan">${p.plan_label}${p.notes ? html`<br><span class="muted">${p.notes}</span>` : ''}</td>
               <td data-label="Starts" class="nowrap">${p.start_date ? displayDate(p.start_date) : html`<span class="muted">Not recorded</span>`}</td>
               <td data-label="Ends" class="nowrap">${displayDate(p.end_date)}</td>
@@ -334,16 +337,17 @@ export default async function memberRoutes(app) {
               <td data-label="Balance" class="num">${p.balance === null ? html`<span class="muted">Unknown</span>` : p.balance > 0 ? html`<strong>${rupees(p.balance)}</strong>` : '₹0'}</td>
               <td>${p.balance > 0 ? html`<a href="/members/${m.member_id}/pay?membership=${p.id}">Record payment</a>` : ''}</td>
             </tr>`)}</tbody>
-          </table></div>`}
+          </table></div>
+          ${pagination({ ...periodPg, query: { pays: payPg.page > 1 ? payPg.page : '' }, path: `/members/${m.member_id}`, noun: 'periods', anchor: '#periods' })}`}
         </section>
 
-        <section class="panel" aria-labelledby="h-payments">
+        <section class="panel" id="payments" aria-labelledby="h-payments">
           <div class="panel-head"><h2 id="h-payments">Payments</h2>
             ${owner ? html`<a href="/members/${m.member_id}/refund">Record a refund</a>` : ''}</div>
           ${payments.length === 0 ? html`<p class="muted">No payments recorded.</p>` : html`
           <div class="table-wrap"><table class="table-responsive">
             <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col" class="num">Amount</th><th scope="col">Method</th><th scope="col">Receipt / reference</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-            <tbody>${payments.map((p) => html`<tr class="${p.reversed_by ? 'row-muted' : ''}">
+            <tbody>${payments.slice(payPg.offset, payPg.offset + payPg.per).map((p) => html`<tr class="${p.reversed_by ? 'row-muted' : ''}">
               <td data-label="Date" class="nowrap">${displayDateTime(p.paid_at)}</td>
               <td data-label="Type">${p.kind === 'payment' ? (p.reversed_by ? 'Payment (reversed)' : 'Payment') : p.kind === 'refund' ? 'Refund' : 'Reversal'}${p.note ? html`<br><span class="muted">${p.note}</span>` : ''}</td>
               <td data-label="Amount" class="num ${p.reversed_by ? 'strike' : ''}">${rupees(p.amount)}</td>
@@ -352,7 +356,8 @@ export default async function memberRoutes(app) {
               <td class="nowrap">${p.kind === 'payment' ? html`<a href="/payments/${p.id}/receipt">Receipt</a>` : ''}
                 ${owner && p.kind === 'payment' && !p.reversed_by && p.amount > 0 ? html` · <a href="/payments/${p.id}/reverse">Reverse</a>` : ''}</td>
             </tr>`)}</tbody>
-          </table></div>`}
+          </table></div>
+          ${pagination({ ...payPg, query: { periods: periodPg.page > 1 ? periodPg.page : '' }, path: `/members/${m.member_id}`, noun: 'payments', anchor: '#payments' })}`}
         </section>
 
         <section class="panel" aria-labelledby="h-visits">
@@ -721,11 +726,9 @@ export default async function memberRoutes(app) {
   app.get('/members/:id/attendance', async (req, reply) => {
     const m = getMember(req.params.id);
     if (!m) return notFound(reply);
-    const per = 100;
     const total = db.prepare('SELECT count(*) n FROM attendances WHERE member_id = ?').get(m.member_id).n;
-    const pages = Math.max(1, Math.ceil(total / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
-    const rows = db.prepare('SELECT id, check_in FROM attendances WHERE member_id = ? ORDER BY check_in DESC LIMIT ? OFFSET ?').all(m.member_id, per, (page - 1) * per);
+    const pg = paging(req.query, total);
+    const rows = db.prepare('SELECT id, check_in FROM attendances WHERE member_id = ? ORDER BY check_in DESC LIMIT ? OFFSET ?').all(m.member_id, pg.per, pg.offset);
     const byMonth = db.prepare(`SELECT substr(check_in, 1, 7) month, count(*) n FROM attendances WHERE member_id = ? GROUP BY 1 ORDER BY 1 DESC LIMIT 12`).all(m.member_id);
     return reply.page({ title: `Attendance: ${displayName(m.name)}`, active: 'members', crumbs: [{ href: '/members', label: 'Members' }, { href: `/members/${m.member_id}`, label: displayName(m.name) }],
       body: html`
@@ -735,7 +738,7 @@ export default async function memberRoutes(app) {
           </section>
           <section class="panel"><h2>Every check-in</h2>
             ${rows.length ? html`<table><thead><tr><th scope="col">Date and time</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${displayDateTime(r.check_in)}</td></tr>`)}</tbody></table>
-            ${pagination({ page, pages, total, query: {}, path: `/members/${m.member_id}/attendance`, noun: 'visits' })}` : html`<p class="muted">No visits.</p>`}
+            ${pagination({ ...pg, path: `/members/${m.member_id}/attendance`, noun: 'visits' })}` : html`<p class="muted">No visits.</p>`}
           </section>
         </div>` });
   });

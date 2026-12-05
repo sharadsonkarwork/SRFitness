@@ -1,6 +1,6 @@
 {
   "name": "srfitness",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Gym management system for SR Fitness: members, trainers, memberships, payments and attendance.",
   "type": "module",

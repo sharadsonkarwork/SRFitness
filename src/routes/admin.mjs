@@ -5,7 +5,7 @@ import { count, rupees } from '../lib/format.mjs';
 import { audit } from '../lib/audit.mjs';
 import { hashPassword, passwordProblem } from '../lib/auth.mjs';
 import { getSettings, setSetting } from '../lib/settings.mjs';
-import { csrfField, errorSummary, field, badge, pagination, emptyState } from '../views/layout.mjs';
+import { csrfField, errorSummary, field, badge, pagination, paging, emptyState } from '../views/layout.mjs';
 import { FingerprintError, providerFor } from '../lib/fingerprint.mjs';
 import { getToken, saveToken } from '../lib/whatsapp.mjs';
 import { listBackups, runBackup, lastRun, backupDirFor } from '../lib/jobs.mjs';
@@ -419,11 +419,9 @@ export default async function adminRoutes(app) {
     const kinds = db.prepare(`SELECT kind, severity, count(*) n FROM data_issues WHERE status = ? GROUP BY 1, 2 ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, n DESC`).all(status);
     const where = `d.status = @status${kind ? ' AND d.kind = @kind' : ''}`;
     const total = db.prepare(`SELECT count(*) n FROM data_issues d WHERE ${where}`).get({ status, kind }).n;
-    const per = 50;
-    const pages = Math.max(1, Math.ceil(total / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
+    const pg = paging(req.query, total);
     const rows = db.prepare(`SELECT d.*, m.name FROM data_issues d LEFT JOIN members m ON d.entity = 'member' AND m.member_id = d.entity_id
-      WHERE ${where} ORDER BY CASE d.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, d.kind, d.id LIMIT ${per} OFFSET ${(page - 1) * per}`).all({ status, kind });
+      WHERE ${where} ORDER BY CASE d.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, d.kind, d.id LIMIT ${pg.per} OFFSET ${pg.offset}`).all({ status, kind });
     const sevBadge = (s) => html`<span class="badge badge-${s === 'high' ? 'bad' : s === 'medium' ? 'warn' : 'muted'}">${s[0].toUpperCase() + s.slice(1)}</span>`;
     const query = Object.fromEntries(Object.entries({ status, kind }).filter(([, v]) => v));
     return reply.page({
@@ -441,7 +439,7 @@ export default async function adminRoutes(app) {
             <td data-label="Record">${entityLink(db, d)}</td>
             <td data-label="Detail">${d.detail}</td></tr>`)}</tbody>
         </table></div>
-        ${pagination({ page, pages, total, query, path: '/data-issues', noun: 'items' })}`}`,
+        ${pagination({ ...pg, query, path: '/data-issues', noun: 'items' })}`}`,
     });
   });
 
@@ -480,11 +478,9 @@ export default async function adminRoutes(app) {
 
   // ----- Change history --------------------------------------------------------------
   app.get('/audit', async (req, reply) => {
-    const per = 100;
     const total = db.prepare('SELECT count(*) n FROM audit_log').get().n;
-    const pages = Math.max(1, Math.ceil(total / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
-    const rows = db.prepare(`SELECT a.*, u.display_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ${per} OFFSET ${(page - 1) * per}`).all();
+    const pg = paging(req.query, total);
+    const rows = db.prepare(`SELECT a.*, u.display_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT ${pg.per} OFFSET ${pg.offset}`).all();
     return reply.page({
       title: 'Change history', active: 'settings', crumbs: [{ href: '/settings', label: 'Settings' }],
       body: rows.length === 0 ? emptyState('No changes yet', 'Changes to members, payments, staff and settings appear here.') : html`
@@ -496,7 +492,7 @@ export default async function adminRoutes(app) {
             <td data-label="Record">${a.entity === 'member' && a.entity_id ? html`<a href="/members/${a.entity_id}">${a.entity_id}</a>` : `${a.entity}${a.entity_id ? ` ${a.entity_id}` : ''}`}</td>
             <td data-label="Details"><code class="mono">${a.details ? a.details.slice(0, 300) : ''}</code></td></tr>`)}</tbody>
         </table></div>
-        ${pagination({ page, pages, total, query: {}, path: '/audit', noun: 'changes' })}`,
+        ${pagination({ ...pg, path: '/audit', noun: 'changes' })}`,
     });
   });
 }

@@ -244,9 +244,22 @@ th a { color: inherit; }
 .chips a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--sp-4); border-radius: var(--pill); color: var(--text); text-decoration: none; font-size: var(--fs-sm); font-weight: 600; }
 .chips a:hover { background: #d9d4ca; color: var(--text); }
 .chips a[aria-current="true"], .chips a[aria-current="page"] { background: var(--ink); color: var(--on-ink); }
-.pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-4); }
-.pager ul { display: flex; gap: var(--sp-2); list-style: none; margin: 0; padding: 0; }
+.pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); margin-top: var(--sp-4); }
+.pager .result-count { margin: 0; }
+.pager-pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); list-style: none; margin: 0; padding: 0; }
+.pager-num .btn { min-width: var(--target); padding: 0 var(--sp-2); font-variant-numeric: tabular-nums; }
+.pager .btn.is-current { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.pager-gap { min-width: 1.5rem; text-align: center; color: var(--text-muted); }
+.pager-size { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); }
+.pager-size label { color: var(--text-muted); font-weight: 600; }
+.pager-size select { width: auto; }
 .result-count { margin: var(--sp-3) 0 0; color: var(--text-muted); font-size: var(--fs-sm); }
+@media (max-width: 560px) {
+  .pager { flex-direction: column; align-items: stretch; }
+  .pager-pages { justify-content: space-between; }
+  .pager-num:not(:has(.is-current)) { display: none; }
+  .pager-gap { display: none; }
+}
 
 /* ----- Charts (data also given as tables) ----- */
 .chart-fig { margin: 0; }

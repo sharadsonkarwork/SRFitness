@@ -4,7 +4,7 @@ import { html, raw } from '../lib/html.mjs';
 import { displayDate, displayDateTime, nowStamp } from '../lib/dates.mjs';
 import { count, displayName, formatPhone } from '../lib/format.mjs';
 import { audit } from '../lib/audit.mjs';
-import { csrfField, emptyState, pagination } from '../views/layout.mjs';
+import { csrfField, emptyState, pagination, paging } from '../views/layout.mjs';
 import { KIND_LABEL, STATUS_LABEL, buildOptInRequests, clickLink, optInCandidates, sendPendingCloud, getToken } from '../lib/whatsapp.mjs';
 import { runReminders, lastRun } from '../lib/jobs.mjs';
 
@@ -38,11 +38,9 @@ export default async function messageRoutes(app) {
     const mode = s.whatsapp_mode || 'off';
     const view = VIEWS[req.query.view] ? req.query.view : 'pending';
     const counts = Object.fromEntries(Object.entries(VIEWS).map(([k, [, w]]) => [k, db.prepare(`SELECT count(*) n FROM messages g WHERE ${w}`).get().n]));
-    const per = 50;
-    const pages = Math.max(1, Math.ceil(counts[view] / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
+    const pg = paging(req.query, counts[view]);
     const rows = db.prepare(`SELECT g.*, m.name FROM messages g JOIN members m USING (member_id) WHERE ${VIEWS[view][1]}
-      ORDER BY g.kind = 'opt_in', g.id ${view === 'pending' ? 'ASC' : 'DESC'} LIMIT ${per} OFFSET ${(page - 1) * per}`).all();
+      ORDER BY g.kind = 'opt_in', g.id ${view === 'pending' ? 'ASC' : 'DESC'} LIMIT ${pg.per} OFFSET ${pg.offset}`).all();
     const candidates = optInCandidates(db).length;
     const awaiting = db.prepare(`SELECT member_id, name, phone_number, whatsapp_opt_in_requested_at FROM members
       WHERE whatsapp_opt_in IS NULL AND whatsapp_opt_in_requested_at IS NOT NULL ORDER BY whatsapp_opt_in_requested_at DESC LIMIT 50`).all();
@@ -108,7 +106,7 @@ export default async function messageRoutes(app) {
             </td>
           </tr>`)}</tbody>
         </table></div>
-        ${pagination({ page, pages, total: counts[view], query: { view }, path: '/messages', noun: 'messages' })}`}`,
+        ${pagination({ ...pg, query: { view }, path: '/messages', noun: 'messages' })}`}`,
     });
   });
 

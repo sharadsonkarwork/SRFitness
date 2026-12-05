@@ -186,18 +186,56 @@ export const badge = (key) => {
 };
 
 /** Pagination preserving the current query string. */
-export function pagination({ page, pages, total, query, path, noun = 'results' }) {
-  if (pages <= 1) return html`<p class="result-count">${total} ${noun}</p>`;
-  const link = (p) => {
-    const q = new URLSearchParams({ ...query, page: String(p) });
-    return `${path}?${q}`;
-  };
-  return html`<nav class="pager" aria-label="Pages">
-    <p class="result-count">Page ${page} of ${pages} · ${total.toLocaleString('en-IN')} ${noun}</p>
-    <ul>
-      <li>${page > 1 ? html`<a class="btn" href="${link(page - 1)}" rel="prev">Previous</a>` : html`<span class="btn" aria-disabled="true">Previous</span>`}</li>
-      <li>${page < pages ? html`<a class="btn" href="${link(page + 1)}" rel="next">Next</a>` : html`<span class="btn" aria-disabled="true">Next</span>`}</li>
+export const PAGE_SIZES = [25, 50, 100];
+
+/**
+ * Work out which slice of a list to show. `key` lets one page carry more than one
+ * pager (profile payments and periods). Only the main pager offers a rows-per-page choice.
+ */
+export function paging(query, total, { key = 'page', per = 25, sizes = PAGE_SIZES } = {}) {
+  const asked = Number(query?.per);
+  const size = sizes?.includes(asked) ? asked : per;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const page = Math.min(Math.max(1, Number.parseInt(query?.[key], 10) || 1), pages);
+  return { page, pages, total, per: size, offset: (page - 1) * size, key, defaultPer: per, sizes };
+}
+
+/** Page numbers to show: first, last, and the current page with one each side. */
+export function pageWindow(page, pages) {
+  const want = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+  const list = [...want].sort((a, b) => a - b);
+  const out = [];
+  list.forEach((n, i) => {
+    if (i && n - list[i - 1] === 2) out.push(n - 1); // fill a single gap instead of “…”
+    else if (i && n - list[i - 1] > 2) out.push(null);
+    out.push(n);
+  });
+  return out;
+}
+
+export function pagination({ page, pages, total, query = {}, path, noun = 'results', per, key = 'page', defaultPer = per, sizes = null, anchor = '' }) {
+  const n = (x) => Number(x).toLocaleString('en-IN');
+  const keep = Object.fromEntries(Object.entries(query).filter(([k, v]) => v !== '' && v != null && k !== key && k !== 'per'));
+  if (sizes && per !== defaultPer) keep.per = String(per);
+  const link = (p) => `${path}?${new URLSearchParams({ ...keep, [key]: String(p) })}${anchor}`;
+  const shown = per && total ? html`Showing ${n((page - 1) * per + 1)}–${n(Math.min(total, page * per))} of ${n(total)} ${noun}` : html`${n(total)} ${noun}`;
+  const sizeForm = sizes && total > Math.min(...sizes) ? html`<form class="pager-size" method="get" action="${path}${anchor}">
+      ${Object.entries(keep).filter(([k]) => k !== 'per').map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
+      <label for="per-${key}">Rows per page</label>
+      <select id="per-${key}" name="per">${sizes.map((s) => html`<option value="${s}" ${s === per ? raw('selected') : ''}>${s}</option>`)}</select>
+      <button class="btn btn-sm" type="submit">Apply</button>
+    </form>` : '';
+  if (pages <= 1) return sizeForm ? html`<div class="pager"><p class="result-count">${shown}</p>${sizeForm}</div>` : html`<p class="result-count">${shown}</p>`;
+  return html`<nav class="pager" aria-label="Pages of ${noun}">
+    <p class="result-count">${shown}</p>
+    <ul class="pager-pages">
+      <li>${page > 1 ? html`<a class="btn btn-sm" href="${link(page - 1)}" rel="prev"><span aria-hidden="true">‹</span> Previous</a>` : html`<span class="btn btn-sm" aria-disabled="true"><span aria-hidden="true">‹</span> Previous</span>`}</li>
+      ${pageWindow(page, pages).map((p) => p === null ? html`<li class="pager-gap" aria-hidden="true">…</li>`
+        : p === page ? html`<li class="pager-num"><a class="btn btn-sm is-current" href="${link(p)}" aria-current="page" aria-label="Page ${p}, current page">${p}</a></li>`
+        : html`<li class="pager-num"><a class="btn btn-sm" href="${link(p)}" aria-label="Page ${p}">${p}</a></li>`)}
+      <li>${page < pages ? html`<a class="btn btn-sm" href="${link(page + 1)}" rel="next">Next <span aria-hidden="true">›</span></a>` : html`<span class="btn btn-sm" aria-disabled="true">Next <span aria-hidden="true">›</span></span>`}</li>
     </ul>
+    ${sizeForm}
   </nav>`;
 }
 

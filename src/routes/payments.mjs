@@ -4,7 +4,7 @@ import { addDays, displayDate, displayDateTime, today } from '../lib/dates.mjs';
 import { rupees, count, displayName, formatPhone, METHOD_LABELS } from '../lib/format.mjs';
 import { RuleError, reversePayment, recordRefund, PAYMENT_METHODS } from '../lib/memberships.mjs';
 import { audit } from '../lib/audit.mjs';
-import { csrfField, errorSummary, field, pagination, emptyState } from '../views/layout.mjs';
+import { csrfField, errorSummary, field, pagination, paging, emptyState } from '../views/layout.mjs';
 import { csvResponse, dateParam } from './util.mjs';
 
 const KIND_LABEL = { payment: 'Payment', refund: 'Refund', reversal: 'Reversal' };
@@ -59,11 +59,9 @@ export default async function paymentRoutes(app) {
         coalesce(sum(p.amount), 0) net,
         sum(p.amount IS NULL) blank ${sql}`).get(params);
     const byMethod = db.prepare(`SELECT p.method, coalesce(sum(p.amount), 0) s ${sql} GROUP BY 1 ORDER BY 2 DESC`).all(params);
-    const per = 50;
-    const pages = Math.max(1, Math.ceil(totals.n / per));
-    const page = Math.min(Math.max(1, Number(req.query.page) || 1), pages);
+    const pg = paging(req.query, totals.n);
     const rows = db.prepare(`SELECT p.*, m.name, (SELECT r.id FROM payments r WHERE r.reverses_payment_id = p.id) AS reversed_by ${sql}
-      ORDER BY p.paid_at DESC, p.id DESC LIMIT ${per} OFFSET ${(page - 1) * per}`).all(params);
+      ORDER BY p.paid_at DESC, p.id DESC LIMIT ${pg.per} OFFSET ${pg.offset}`).all(params);
     const owner = req.user.role === 'owner';
     const query = Object.fromEntries(Object.entries(f).filter(([, v]) => v));
     const presets = [
@@ -104,7 +102,7 @@ export default async function paymentRoutes(app) {
             <td data-label="Receipt"><a href="/payments/${p.id}/receipt">${p.receipt_no ?? (p.source === 'legacy' ? `Legacy #${p.legacy_transaction_id}` : `#${p.id}`)}</a>${p.reference ? html`<br><span class="mono">${p.reference}</span>` : ''}</td>
           </tr>`)}</tbody>
         </table></div>
-        ${pagination({ page, pages, total: totals.n, query, path: '/payments', noun: 'entries' })}`}`,
+        ${pagination({ ...pg, query, path: '/payments', noun: 'entries' })}`}`,
     });
   });
 
