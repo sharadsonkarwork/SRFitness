@@ -14,7 +14,8 @@
     "start": "node --no-warnings src/server.mjs",
     "dev": "node --no-warnings --watch src/server.mjs",
     "test": "node --no-warnings --test test/*.test.mjs",
-    "audit-db": "node --no-warnings scripts/audit-db.mjs"
+    "audit-db": "node --no-warnings scripts/audit-db.mjs",
+    "check-scanner": "node --no-warnings scripts/check-scanner.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

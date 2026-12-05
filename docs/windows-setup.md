@@ -365,7 +365,7 @@ When the developer sends a new version:
 | No sound at the desk | Press **Turn on sound**, check the volume, and add the English (India) voice (Part 1). |
 | Dashboard warns “No backup” | Check the USB drive is plugged in, then **Backups → Back up now**. |
 | A member says “Access denied, archived” | Open the member → **Restore member** → **Renew**. |
-| Can’t reach the Mantra MFS100 Client Service | Windows **Services** → MFS100 Client Service → **Start**. Use QR meanwhile. |
+| Can’t reach the Mantra MFS100 Client Service | In Command Prompt in `C:\SRFitness`, run `npm run check-scanner` and follow what it says. The driver alone isn’t enough: the **MFS100 Client Service** must be installed and running. Use QR meanwhile. |
 
 More help: [staff-guide.md](staff-guide.md) (front desk),
 [fingerprint.md](fingerprint.md), [whatsapp.md](whatsapp.md),

@@ -3,8 +3,10 @@
 // mantra: the Mantra MFS100 Client Service that Mantra supplies for the MFS100
 //   scanner (NOT the RD Service, which is for Aadhaar and is not used here).
 //   It runs on the gym PC and listens on http://127.0.0.1:8004/mfs100/
-//   (https on 8003). This server calls it directly, so templates never pass
-//   through the browser. The methods and fields below follow Mantra's own
+//   and/or https://localhost:8003/mfs100/. If the saved address doesn't
+//   answer, the other known addresses are tried and the working one is kept.
+//   This server calls it directly, so templates never pass through the
+//   browser. The methods and fields below follow Mantra's own
 //   mfs100 JavaScript helper (info, capture, verify; ISO "FMR" templates).
 //   They have not yet been tested against the gym's actual device: see
 //   docs/fingerprint.md.
@@ -12,6 +14,8 @@
 // test: a clearly labelled stand-in for trying the screens without hardware.
 //   Check-ins made in test mode are logged as tests and never count as
 //   attendance.
+
+import { localFetch } from './localhttp.mjs';
 
 export class FingerprintError extends Error {
   /** @param {'not_configured'|'service_unreachable'|'device_not_found'|'capture_timeout'|'poor_quality'|'device_error'|'busy'} code */
@@ -37,13 +41,28 @@ export const FINGERS = [
 ];
 export const FINGER_LABEL = Object.fromEntries(FINGERS);
 
-/**
- * @param {{url: string, quality?: number, timeoutMs?: number, fetchImpl?: typeof fetch}} o
- */
-export function mantraProvider({ url, quality = 60, timeoutMs = 10000, fetchImpl = fetch }) {
-  const base = url.endsWith('/') ? url : url + '/';
+// Addresses the Client Service is known to use. Mantra's own helper script
+// uses https on 8003 in newer versions and http on 8004 in older ones, and
+// Windows may accept only "localhost" (not 127.0.0.1) as the host name.
+export const MANTRA_ADDRESSES = [
+  'http://127.0.0.1:8004/mfs100/',
+  'http://localhost:8004/mfs100/',
+  'https://localhost:8003/mfs100/',
+  'https://127.0.0.1:8003/mfs100/',
+];
+const workingBase = new Map(); // configured url -> address that answered
 
-  async function call(method, body, waitMs = 5000) {
+/**
+ * @param {{url: string, quality?: number, timeoutMs?: number, fetchImpl?: Function, fallbacks?: boolean}} o
+ */
+export function mantraProvider({ url, quality = 60, timeoutMs = 10000, fetchImpl = localFetch, fallbacks = true }) {
+  const configured = url.endsWith('/') ? url : url + '/';
+  const candidates = () => {
+    const first = workingBase.get(configured) ?? configured;
+    return [...new Set([first, configured, ...(fallbacks ? MANTRA_ADDRESSES : [])])];
+  };
+
+  async function once(base, method, body, waitMs) {
     let res;
     try {
       res = await fetchImpl(base + method, {
@@ -54,11 +73,27 @@ export function mantraProvider({ url, quality = 60, timeoutMs = 10000, fetchImpl
       });
     } catch (e) {
       if (e.name === 'TimeoutError') throw new FingerprintError('service_unreachable', 'The Client Service did not answer in time.');
-      throw new FingerprintError('service_unreachable', FINGER_ERRORS.service_unreachable);
+      throw Object.assign(new FingerprintError('service_unreachable', FINGER_ERRORS.service_unreachable), { tryNext: true });
     }
+    // 400 "Invalid Hostname", 404 or 405: something answered, but not the Client Service at this address.
+    if ([400, 404, 405].includes(res.status)) throw Object.assign(new FingerprintError('service_unreachable', `The Client Service answered with HTTP ${res.status}.`), { tryNext: true });
     if (!res.ok) throw new FingerprintError('service_unreachable', `The Client Service answered with HTTP ${res.status}.`);
-    let data;
-    try { data = await res.json(); } catch { throw new FingerprintError('device_error', 'The Client Service sent an unreadable answer.'); }
+    try { return await res.json(); } catch { throw Object.assign(new FingerprintError('device_error', 'The Client Service sent an unreadable answer.'), { tryNext: true }); }
+  }
+
+  async function call(method, body, waitMs = 5000) {
+    let data, last;
+    for (const base of candidates()) {
+      try {
+        data = await once(base, method, body, waitMs);
+        if (base !== configured || workingBase.has(configured)) workingBase.set(configured, base);
+        break;
+      } catch (e) {
+        last = e;
+        if (!e.tryNext) throw e;
+      }
+    }
+    if (!data) throw new FingerprintError(last?.code ?? 'service_unreachable', last?.code === 'device_error' ? last.message : FINGER_ERRORS.service_unreachable);
     if (String(data.ErrorCode ?? '0') !== '0') {
       const desc = String(data.ErrorDescription ?? '');
       if (/not\s*(found|connected)|no device/i.test(desc)) throw new FingerprintError('device_not_found', FINGER_ERRORS.device_not_found);

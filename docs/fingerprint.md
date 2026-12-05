@@ -102,7 +102,7 @@ Record the date, the result of each step, and the Client Service version
 
 | Message | What to do |
 |---|---|
-| Can’t reach the Mantra MFS100 Client Service | Open Windows **Services**, find the MFS100 Client Service, and click Start. If it’s missing, reinstall it (step 2). |
+| Can’t reach the Mantra MFS100 Client Service | Settings → **Check the scanner connection** shows what was found. For a fuller report, run `npm run check-scanner` in Command Prompt in `C:\SRFitness`. Usually: the **MFS100 Client Service** isn’t installed (the driver alone isn’t enough), it isn’t started (Windows Services), or only **RD Service** is installed. The app tries both of Mantra’s usual addresses (http port 8004 and https port 8003) by itself. |
 | The fingerprint scanner isn’t connected | Re-plug the USB cable, or try another port. Check Device Manager. |
 | The fingerprint wasn’t clear enough | Wipe the glass and the finger, and press flat. If it happens often, lower **Minimum scan quality** in Settings a little (60 is the default). |
 | The scanner reported a problem (code …) | Note the code, restart the PC, and try again. Use QR meanwhile. |

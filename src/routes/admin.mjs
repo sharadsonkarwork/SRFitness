@@ -1,3 +1,4 @@
+import { diagnose } from '../lib/scannercheck.mjs';
 import { html, raw } from '../lib/html.mjs';
 import { displayDateTime, nowStamp } from '../lib/dates.mjs';
 import { count, rupees } from '../lib/format.mjs';
@@ -267,7 +268,7 @@ export default async function adminRoutes(app) {
 
   app.get('/settings/fingerprint-test', async (req, reply) => {
     const provider = providerFor(req.settings);
-    let notice;
+    let notice, report;
     if (!provider) notice = { kind: 'info', text: 'Fingerprint check-in is off, so there is nothing to test.' };
     else {
       try {
@@ -277,10 +278,23 @@ export default async function adminRoutes(app) {
       } catch (e) {
         if (!(e instanceof FingerprintError)) throw e;
         notice = { kind: 'error', text: e.message };
+        if (e.code === 'service_unreachable' || e.code === 'device_not_found') report = await diagnose({ configured: req.settings.mfs100_url });
       }
     }
+    const STATE = { scanner: 'Scanner found', service: 'Service, no scanner', other: 'Not the Client Service', none: 'No answer' };
     return reply.page({ title: 'Scanner connection', active: 'settings', crumbs: [{ href: '/settings', label: 'Settings' }], notice,
-      body: html`<p>Checked ${req.settings.fingerprint_mode === 'mantra' ? html`<span class="mono">${req.settings.mfs100_url}</span>` : 'the current setting'} just now.</p>
+      body: html`${report ? html`<section class="panel" aria-labelledby="h-diag">
+          <h2 id="h-diag">What was found</h2>
+          <p><strong>${report.advice}</strong></p>
+          <div class="table-wrap"><table class="table-responsive">
+            <caption class="visually-hidden">Addresses checked for the Mantra MFS100 Client Service</caption>
+            <thead><tr><th scope="col">Address</th><th scope="col">Result</th><th scope="col">Details</th></tr></thead>
+            <tbody>${report.probes.map((p) => html`<tr><td data-label="Address" class="mono">${p.base}</td><td data-label="Result">${STATE[p.state]}</td><td data-label="Details">${p.text}</td></tr>`)}
+              <tr><td data-label="Address">Mantra RD Service (Aadhaar)</td><td data-label="Result">${report.rd.length ? 'Running' : 'Not found'}</td><td data-label="Details">${report.rd.length ? `Port ${report.rd.map((x) => x.port).join(', ')}. Not used by SR Fitness.` : 'Not needed.'}</td></tr></tbody>
+          </table></div>
+          <p class="hint">For a fuller report including Windows services, open Command Prompt in the app folder and run <span class="mono">npm run check-scanner</span>.</p>
+        </section>` : ''}
+        <p>Checked ${req.settings.fingerprint_mode === 'mantra' ? html`<span class="mono">${req.settings.mfs100_url}</span>` : 'the current setting'} just now.</p>
         <p class="hint">This only checks that the service answers and the scanner is plugged in. Enrol a finger and try a check-in to test the whole path.</p>
         <div class="btn-row"><a class="btn" href="/settings/fingerprint-test">Check again</a><a class="btn btn-quiet" href="/settings#fingerprint">Back to settings</a></div>` });
   });

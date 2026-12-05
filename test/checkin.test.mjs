@@ -296,3 +296,38 @@ test('template encryption detects tampering', () => {
 });
 
 test.after(() => rmSync(keyDir, { recursive: true, force: true }));
+
+test('Mantra adapter: tries the other known addresses and remembers the one that answers', async () => {
+  const seen = [];
+  const fetchImpl = async (url) => {
+    seen.push(url);
+    if (url.startsWith('https://localhost:8003/')) return { ok: true, status: 200, json: async () => ({ ErrorCode: '0', DeviceInfo: { Make: 'MANTRA', Model: 'MFS100' } }) };
+    if (url.startsWith('http://localhost:8004/')) return { ok: false, status: 404, json: async () => ({}) };
+    throw new TypeError('fetch failed');
+  };
+  const p = mantraProvider({ url: 'http://127.0.0.1:8004/mfs100/', fetchImpl });
+  assert.equal((await p.info()).model, 'MFS100');
+  assert.deepEqual(seen, ['http://127.0.0.1:8004/mfs100/info', 'http://localhost:8004/mfs100/info', 'https://localhost:8003/mfs100/info']);
+  seen.length = 0;
+  await mantraProvider({ url: 'http://127.0.0.1:8004/mfs100/', fetchImpl }).info();
+  assert.deepEqual(seen, ['https://localhost:8003/mfs100/info'], 'the working address is used first next time');
+});
+
+test('scanner check: tells RD Service apart from the Client Service', async () => {
+  const { diagnose } = await import('../src/lib/scannercheck.mjs');
+  const rdOnly = async (url, opts) => {
+    if (opts.method === 'RDSERVICE' && url === 'http://127.0.0.1:11100/') return { ok: true, status: 200, text: async () => '<RDService status="READY" info="Mantra Authentication Vendor Device Manager">' };
+    throw new TypeError('fetch failed');
+  };
+  const r = await diagnose({ configured: 'http://127.0.0.1:8004/mfs100/', fetchImpl: rdOnly });
+  assert.equal(r.verdict, 'rd_only');
+  assert.equal(r.rd[0].port, 11100);
+  const ready = async (url) => {
+    if (url === 'http://localhost:8004/mfs100/info') return { ok: true, status: 200, text: async () => JSON.stringify({ ErrorCode: '0', DeviceInfo: { Make: 'MANTRA', Model: 'MFS100', SerialNo: 'SECRET' } }) };
+    throw new TypeError('fetch failed');
+  };
+  const r2 = await diagnose({ configured: 'http://127.0.0.1:8004/mfs100/', fetchImpl: ready });
+  assert.equal(r2.verdict, 'ready');
+  assert.ok(!JSON.stringify(r2).includes('SECRET'), 'serial number never reported');
+  assert.match(r2.advice, /localhost:8004/);
+});

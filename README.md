@@ -158,7 +158,7 @@ Every change is recorded in **Settings → Change history**.
 | Staff account locked | Wait 15 minutes, or the owner sets a new password in Staff accounts. |
 | Port 3000 in use | `$env:PORT=3001; npm start` |
 | No sound at the desk | Press **Turn on sound**, check the PC volume, and in Windows Settings → Time & language → Speech, add an English (India) voice. |
-| “Can’t reach the Mantra MFS100 Client Service” | See [docs/fingerprint.md](docs/fingerprint.md#if-something-goes-wrong). Use QR or search meanwhile. |
+| “Can’t reach the Mantra MFS100 Client Service” | Run `npm run check-scanner` and follow its advice. See [docs/fingerprint.md](docs/fingerprint.md#if-something-goes-wrong). Use QR or search meanwhile. |
 
 ## For developers
 
