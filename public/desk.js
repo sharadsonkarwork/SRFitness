@@ -252,4 +252,15 @@
     camClose.addEventListener('click', stop);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stream) stop(); });
   }
+
+  // ----- Shared with face.js ----------------------------------------------------------
+  // "Search by name instead" after a face isn't recognised: the manual fallback.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-focus-search]');
+    if (!a || !scanInput) return;
+    e.preventDefault();
+    scanInput.focus();
+    scanInput.select();
+  });
+  window.srfDesk = { show, showError, busy: () => pending };
 })();

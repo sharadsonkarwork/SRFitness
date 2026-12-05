@@ -19,7 +19,7 @@ function shareBar(values) {
   })}</svg>`;
 }
 
-const METHOD_IN = { qr: 'QR card', fingerprint: 'Fingerprint', manual: 'Desk search' };
+const METHOD_IN = { qr: 'QR card', fingerprint: 'Fingerprint', face: 'Face', manual: 'Desk search' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default async function dashboardRoutes(app) {

@@ -169,6 +169,15 @@ export default async function adminRoutes(app) {
         </div>
         <p><a href="/settings/fingerprint-test">Check the scanner connection</a> (save first if you changed anything).</p>
 
+        <h2 id="face">Face recognition</h2>
+        <p class="hint">Uses a webcam at the desk. The browser works out a face code from the picture; no photo is sent or kept. Members enrol with their consent from their profile. If a face isn’t recognised, staff check the member in by name or QR as usual.</p>
+        ${field({ name: 'face_mode', label: 'Use face recognition at the check-in desk', type: 'checkbox', value: v.face_mode === 'on' })}
+        <div class="form-grid">
+          ${field({ name: 'face_threshold', label: 'Match needed (0.40–0.95)', type: 'number', value: v.face_threshold, error: errors.face_threshold, required: true, attrs: { min: 0.4, max: 0.95, step: 0.01 }, hint: 'Higher is stricter: fewer wrong members, but more “not recognised”. Start at 0.62.' })}
+          ${field({ name: 'face_margin', label: 'Lead over the next closest member (0–0.50)', type: 'number', value: v.face_margin, error: errors.face_margin, required: true, attrs: { min: 0, max: 0.5, step: 0.01 }, hint: 'Stops a check-in when two members look alike to the camera. Start at 0.06.' })}
+        </div>
+        ${field({ name: 'face_live_check', label: 'Reject photos and phone screens held up to the camera', type: 'checkbox', value: v.face_live_check !== 'off', hint: 'Helps, but isn’t foolproof. Staff should still watch the desk.' })}
+
         <h2 id="whatsapp">WhatsApp reminders</h2>
         <fieldset class="${errors.whatsapp_mode ? 'has-error' : ''}" id="f-whatsapp_mode">
           <legend>How messages are sent</legend>
@@ -303,7 +312,7 @@ export default async function adminRoutes(app) {
 
   app.post('/settings', async (req, reply) => {
     const v = { ...req.body, salary_module: req.body.salary_module ? 'on' : 'off',
-      announce: req.body.announce ? 'on' : 'off', announce_name: req.body.announce_name ? 'on' : 'off', reminder_due: req.body.reminder_due ? 'on' : 'off' };
+      announce: req.body.announce ? 'on' : 'off', announce_name: req.body.announce_name ? 'on' : 'off', face_mode: req.body.face_mode ? 'on' : 'off', face_live_check: req.body.face_live_check ? 'on' : 'off', reminder_due: req.body.reminder_due ? 'on' : 'off' };
     const errors = {};
     for (const k of ['gym_name', 'gym_phone', 'gym_gstin', 'gym_address']) v[k] = String(v[k] ?? '').trim();
     if (!v.gym_name || v.gym_name.length > 80) errors.gym_name = 'Enter the gym name (80 characters or fewer).';
@@ -330,6 +339,9 @@ export default async function adminRoutes(app) {
     intIn('backup_hour', 0, 23, 'Enter an hour from 0 to 23.');
     intIn('backup_keep_days', 3, 365, 'Enter a number of days from 3 to 365.');
     intIn('auto_archive_months', 0, 60, 'Enter a number of months from 0 to 60 (0 turns it off).');
+    const numIn = (k, lo, hi, msg) => { const n = Number(v[k]); if (String(v[k] ?? '').trim() === '' || !Number.isFinite(n) || n < lo || n > hi) errors[k] = msg; else v[k] = String(Math.round(n * 100) / 100); };
+    numIn('face_threshold', 0.4, 0.95, 'Enter a number from 0.40 to 0.95.');
+    numIn('face_margin', 0, 0.5, 'Enter a number from 0 to 0.50.');
     for (const k of ['msg_opt_in', 'msg_expiring', 'msg_expired', 'msg_due']) {
       v[k] = String(v[k] ?? '').trim();
       const bad = [...v[k].matchAll(/\{([^}]*)\}/g)].map((x) => x[1]).filter((x) => !['name', 'gym', 'expiry', 'amount'].includes(x));
@@ -354,7 +366,7 @@ export default async function adminRoutes(app) {
       'duplicate_checkin_minutes', 'announce', 'announce_name', 'fingerprint_mode', 'mfs100_url', 'fingerprint_quality', 'fingerprint_timeout_ms',
       'whatsapp_mode', 'reminder_days_before', 'reminder_days_after', 'reminder_hour', 'reminder_due', 'msg_opt_in', 'msg_expiring', 'msg_expired', 'msg_due',
       'wa_phone_number_id', 'wa_api_version', 'wa_template_lang', 'wa_template_expiring', 'wa_template_expired', 'wa_template_due',
-      'backup_hour', 'backup_keep_days', 'backup_extra_dir', 'auto_archive_months'];
+      'backup_hour', 'backup_keep_days', 'backup_extra_dir', 'auto_archive_months', 'face_mode', 'face_threshold', 'face_margin', 'face_live_check'];
     db.transaction(() => {
       for (const k of keys) setSetting(db, k, k === 'gym_gstin' ? v[k].toUpperCase() : String(v[k]));
       audit(db, { userId: req.user.id, action: 'edit_settings', entity: 'settings', details: { before: Object.fromEntries(keys.map((k) => [k, before[k]])), after: Object.fromEntries(keys.map((k) => [k, v[k]])) } });

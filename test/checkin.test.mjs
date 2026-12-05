@@ -66,7 +66,7 @@ test('upgrading a version-4 database backs it up first and keeps every row', () 
     db.close();
     const r = upgradeDatabase(path, { log: () => {} });
     assert.equal(r.upgraded, true);
-    assert.deepEqual(r.applied, [5, 6, 7]);
+    assert.deepEqual(r.applied, [5, 6, 7, 8]);
     assert.ok(existsSync(r.backup));
     const b = new Database(r.backup, { readonly: true });
     assert.equal(b.pragma('user_version', { simple: true }), 4);

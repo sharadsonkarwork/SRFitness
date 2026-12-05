@@ -441,3 +441,7 @@ dd .btn-row { margin-top: var(--sp-2); }
   a { color: inherit; text-decoration: none; }
 }
 .mt-5 { margin-top: var(--sp-5); }
+
+/* Face camera (enrolment and desk). Mirrored so it behaves like a mirror. */
+.face-stage { margin: var(--sp-3) 0; }
+.face-stage video { display: block; width: 100%; max-width: 30rem; aspect-ratio: 4 / 3; object-fit: cover; background: var(--ink); border-radius: var(--radius); transform: scaleX(-1); }

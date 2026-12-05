@@ -14,12 +14,13 @@ import {
 } from '../lib/checkin.mjs';
 import { FINGER_ERRORS, FingerprintError, exclusive, providerFor } from '../lib/fingerprint.mjs';
 import { memberStatus, soonDaysOf } from '../lib/memberships.mjs';
+import { PROBE_SAMPLES, faceSettings, identifyFace, parseDescriptors } from '../lib/face.mjs';
 
 const OUTCOME_TONE = { granted: 'ok', already_in: 'ok', override: 'ok', expired: 'warn', denied: 'bad', error: 'bad' };
 const OUTCOME_LABEL = {
   granted: 'Granted', already_in: 'Already in', override: 'Override', expired: 'Expired', denied: 'Denied', error: 'Scanner problem',
 };
-const METHOD_LABEL = { qr: 'QR', fingerprint: 'Fingerprint', manual: 'Search' };
+const METHOD_LABEL = { qr: 'QR', fingerprint: 'Fingerprint', face: 'Face', manual: 'Search' };
 const OUTCOME_ICON = {
   ok: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
   warn: 'M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z',
@@ -63,6 +64,7 @@ export default async function checkinRoutes(app) {
         </div></div>` : ''}
       ${lines.length ? html`<ul class="result-lines">${lines.map((l) => html`<li>${l}</li>`)}</ul>` : ''}
       ${r.canOverride ? overrideForm(req, r) : ''}
+      ${r.reason === 'face_no_match' ? html`<p class="btn-row"><a class="btn btn-primary" href="#f-code" data-focus-search>Search by name instead</a></p>` : ''}
     </div>`;
   }
 
@@ -117,6 +119,7 @@ export default async function checkinRoutes(app) {
 
   function deskPage(req, reply, result, code = 200) {
     const mode = req.settings.fingerprint_mode;
+    const face = faceSettings(req.settings);
     const fpOn = mode === 'mantra' || mode === 'test';
     const testFingers = mode === 'test' ? db.prepare(`SELECT e.member_id, m.name FROM biometric_enrollments e JOIN members m USING (member_id)
       WHERE e.provider = 'test' AND e.revoked_at IS NULL ORDER BY m.name`).all() : [];
@@ -143,6 +146,18 @@ export default async function checkinRoutes(app) {
                 <button class="btn" type="button" data-camera-close>Stop camera</button>
               </div>
             </section>
+            ${face.on ? html`<section class="panel" aria-labelledby="h-face" data-face-desk data-csrf="${req.csrf}" data-live-check="${face.liveCheck ? 'on' : 'off'}">
+              <h2 id="h-face">Face</h2>
+              <noscript><p class="hint">Face check-in needs JavaScript. Use QR or search.</p></noscript>
+              <div class="face-stage" data-face-stage hidden>
+                <video data-face-video playsinline muted aria-label="Camera preview for face check-in"></video>
+              </div>
+              <p class="hint" data-face-status role="status">Turn the camera on, then members just look at it. If someone isn’t recognised, search for them by name.</p>
+              <div class="btn-row">
+                <button class="btn btn-primary" type="button" data-face-start>Turn on face camera</button>
+                <button class="btn" type="button" data-face-stop hidden>Stop</button>
+              </div>
+            </section>` : ''}
             ${fpOn ? html`<section class="panel" aria-labelledby="h-finger">
               <h2 id="h-finger">Fingerprint</h2>
               <p class="hint" data-fp-status role="status">${mode === 'test' ? 'Test mode: choose whose finger to simulate.' : 'Press the button, then place a finger on the scanner.'}</p>
@@ -181,7 +196,8 @@ export default async function checkinRoutes(app) {
           </div>
         </div>
         <script src="/static/vendor/jsQR.js" defer></script>
-        <script src="/static/desk.js" defer></script>`,
+        <script src="/static/desk.js" defer></script>
+        ${face.on ? html`<script type="module" src="/static/face.js"></script>` : ''}`,
     });
   }
 
@@ -226,7 +242,7 @@ export default async function checkinRoutes(app) {
   app.post('/checkin/override', async (req, reply) => {
     const m = getMember(db, req.body.member_id);
     if (!m) return respond(req, reply, { kind: 'notice', notice: { kind: 'error', text: 'That member no longer exists.' } }, 404);
-    const method = ['qr', 'fingerprint', 'manual'].includes(req.body.method) ? req.body.method : 'manual';
+    const method = ['qr', 'fingerprint', 'face', 'manual'].includes(req.body.method) ? req.body.method : 'manual';
     const test = req.body.test === '1' && req.settings.fingerprint_mode === 'test';
     const decision = { ...evaluateEntry(db, m, { settings: req.settings }), method, test };
     if (!decision.canOverride) return respond(req, reply, recordAttempt(db, { userId: req.user.id, method, decision, test }));
@@ -269,6 +285,22 @@ export default async function checkinRoutes(app) {
       }
       return deskPage(req, reply, { kind: 'notice', notice: { kind: e.code === 'capture_timeout' ? 'info' : 'error', text: e.message } }, e.code === 'capture_timeout' ? 200 : 503);
     }
+  });
+
+  // Face check-in: the browser sends face codes from a few consecutive frames (JSON only).
+  app.post('/checkin/face', async (req, reply) => {
+    const fs = faceSettings(req.settings);
+    if (!fs.on) return reply.code(409).send({ outcome: 'error', message: 'Face recognition is turned off in Settings.', say: '', html: '', recent: String(recentList()) });
+    const probes = parseDescriptors(req.body?.descriptors, PROBE_SAMPLES);
+    if (!probes) return reply.code(422).send({ outcome: 'error', message: 'The camera reading was incomplete.', say: '', html: '', recent: String(recentList()) });
+    const r = identifyFace(db, probes, fs);
+    if (!r.memberId) {
+      // Logged without the nearest member: a near miss is not evidence of who it was.
+      const decision = { outcome: 'denied', reason: 'face_no_match', method: 'face' };
+      const result = recordAttempt(db, { userId: req.user.id, method: 'face', decision, detail: `${r.reason}; best ${r.score}` });
+      return respond(req, reply, { ...result, reasonText: r.reason === 'no_enrolments' ? 'No faces are enrolled yet.' : null });
+    }
+    return respond(req, reply, enter(req, getMember(db, r.memberId), 'face'));
   });
 
   // Scanner health for the desk (JSON only; no personal or biometric data).

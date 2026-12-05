@@ -79,6 +79,12 @@ export class Client {
     return res;
   }
   get(url) { return this.req('GET', url); }
+  /** JSON post the way public/face.js sends it (token in a header). */
+  json(url, body, headers = {}) {
+    return this.app.inject({ method: 'POST', url, remoteAddress: '127.0.0.1',
+      headers: { cookie: this.cookieHeader(), host: 'localhost', 'content-type': 'application/json', 'x-csrf-token': this.csrf ?? '', 'x-requested-with': 'fetch', ...headers },
+      payload: JSON.stringify(body) });
+  }
   post(url, body = {}) { return this.req('POST', url, { _csrf: this.csrf ?? '', ...body }); }
   async login(username, password = 'correct horse battery') {
     await this.get('/login');
@@ -102,5 +108,5 @@ export const SETTINGS_FORM = {
   msg_expired: 'Hello {name}, ended {expiry}. Reply STOP to stop.', msg_due: 'Hello {name}, {amount} due at {gym}. Reply STOP to stop.',
   wa_phone_number_id: '', wa_api_version: 'v21.0', wa_template_lang: 'en',
   wa_template_expiring: 'membership_expiring', wa_template_expired: 'membership_expired', wa_template_due: 'payment_due',
-  backup_hour: '22', backup_keep_days: '30', backup_extra_dir: '', auto_archive_months: '6',
+  backup_hour: '22', backup_keep_days: '30', backup_extra_dir: '', auto_archive_months: '6', face_threshold: '0.62', face_margin: '0.06', face_live_check: 'on',
 };

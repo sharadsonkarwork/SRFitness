@@ -6,7 +6,7 @@ import { pagination, paging, emptyState } from '../views/layout.mjs';
 import { barChart } from '../views/charts.mjs';
 import { csvResponse, dateParam } from './util.mjs';
 
-const METHOD = { qr: 'QR', fingerprint: 'Fingerprint', manual: 'Search', unknown: 'Not recorded' };
+const METHOD = { qr: 'QR', fingerprint: 'Fingerprint', face: 'Face', manual: 'Search', unknown: 'Not recorded' };
 const OUTCOMES = {
   granted: ['Granted', 'ok'], already_in: ['Already in', 'ok'], override: ['Override', 'warn'],
   expired: ['Expired', 'warn'], denied: ['Denied', 'bad'], error: ['Scanner problem', 'bad'],

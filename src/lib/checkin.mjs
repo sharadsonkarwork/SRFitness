@@ -139,6 +139,7 @@ export function describe(decision, { announceName = false } = {}) {
     archived: 'This member is archived.',
     no_membership: 'This member has no membership on record.',
     no_match: 'Fingerprint not recognised. Try again, or use QR or search.',
+    face_no_match: 'Face not recognised. Search for the member by name, phone or ID to check them in.',
     qr_unknown: 'This QR code isn’t valid. It may be an old card that was replaced.',
   };
   return { say, title: titles[decision.outcome] ?? '', reasonText: reasons[decision.reason] ?? null };

@@ -275,6 +275,32 @@ the developer. Members keep using QR meanwhile.
 
 ---
 
+## Part 11b: Face recognition with a webcam (30 minutes, optional)
+
+Skip this on day one if you like.
+
+1. Plug a USB webcam into the desk PC. Put it at face height, with light on
+   members’ faces (not a window behind them).
+2. In Chrome or Edge, check **Settings → System → Use graphics acceleration
+   when available** is on.
+3. Open the app as **http://localhost:3000** (the camera only works on this
+   address on the desk PC).
+4. **Settings → Face recognition →** tick **Use face recognition**. Save.
+5. Enrol yourself: Members → your test member → **Enrol face**. Allow the
+   camera when the browser asks.
+6. On the Check-in desk press **Turn on face camera** and look at it.
+7. Work through the test in [face.md](face.md) with 3 staff members.
+
+**Check:**
+- [ ] An enrolled staff member is recognised and the desk says “Access granted”.
+- [ ] Someone not enrolled gets **Face not recognised** and **Search by name
+      instead** puts the cursor in the search box.
+- [ ] A photo on a phone screen is not accepted.
+
+If anything fails, untick **Use face recognition**; QR and search keep working.
+
+---
+
 ## Part 12: Switch-over day
 
 Pick a quiet day. At closing time:

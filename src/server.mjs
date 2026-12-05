@@ -22,6 +22,7 @@ import trainerRoutes from './routes/trainers.mjs';
 import adminRoutes from './routes/admin.mjs';
 import checkinRoutes from './routes/checkin.mjs';
 import biometricRoutes from './routes/biometrics.mjs';
+import faceRoutes, { FACE_NOTICES } from './routes/faces.mjs';
 import messageRoutes, { MESSAGE_NOTICES } from './routes/messages.mjs';
 import archiveRoutes, { ARCHIVE_NOTICES } from './routes/archive.mjs';
 import { startScheduler } from './lib/jobs.mjs';
@@ -62,7 +63,7 @@ export const NOTICES = {
   fingerprint_deleted: 'Fingerprint deleted. The consent record is kept.',
 };
 
-Object.assign(NOTICES, MESSAGE_NOTICES, ARCHIVE_NOTICES);
+Object.assign(NOTICES, MESSAGE_NOTICES, ARCHIVE_NOTICES, FACE_NOTICES);
 
 export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   const app = Fastify({
@@ -211,6 +212,7 @@ export function buildApp({ db, logger = false, secureCookies = false } = {}) {
   app.register(adminRoutes);
   app.register(checkinRoutes);
   app.register(biometricRoutes);
+  app.register(faceRoutes);
   app.register(messageRoutes);
   app.register(archiveRoutes);
 

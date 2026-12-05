@@ -7,12 +7,13 @@
 // Erasing keeps the member row (as "(deleted member)") so that payments,
 // receipts, check-ins and every money total stay correct. Only personal
 // details go: name, phone, photo, notes, QR code, WhatsApp messages and
-// fingerprint records, plus the copies of them in the change history.
+// fingerprint and face records, plus the copies of them in the change history.
 
 import { randomBytes } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { audit } from './audit.mjs';
+import { clearFaceCache } from './face.mjs';
 import { addMonths, nowStamp, today as todayIST } from './dates.mjs';
 
 export const ERASED_NAME = '(deleted member)';
@@ -50,13 +51,17 @@ export function archiveInactive(db, { months, userId = null, today = todayIST() 
   const upd = db.prepare(`UPDATE members SET status = 'archived', archived_at = ?, archived_reason = ?, updated_at = ? WHERE member_id = ? AND status = 'active'`);
   const revoke = db.prepare(`UPDATE biometric_enrollments SET template_enc = NULL, revoked_at = ?, revoked_by = ?, revoked_reason = ?
     WHERE member_id = ? AND revoked_at IS NULL`);
+  const revokeFace = db.prepare(`UPDATE face_enrollments SET descriptor_enc = NULL, revoked_at = ?, revoked_by = ?, revoked_reason = ?
+    WHERE member_id = ? AND revoked_at IS NULL`);
   db.transaction(() => {
     for (const id of ids) {
       upd.run(at, reason, at, id);
       revoke.run(at, userId, 'Member archived as inactive', id);
+      revokeFace.run(at, userId, 'Member archived as inactive', id);
     }
     audit(db, { userId, action: 'auto_archive', entity: 'member', details: { count: ids.length, cutoff, months, first: ids.slice(0, 20) } });
   })();
+  clearFaceCache();
   return { count: ids.length, cutoff };
 }
 
@@ -79,6 +84,7 @@ export function eraseMembers(db, { ids, userId, reason, photoDir }) {
       upd.run(ERASED_NAME, ERASED_PHONE_PREFIX + id, randomBytes(16).toString('base64url'), at, at, id);
       db.prepare('DELETE FROM messages WHERE member_id = ?').run(id);
       db.prepare('DELETE FROM biometric_enrollments WHERE member_id = ?').run(id);
+      db.prepare('DELETE FROM face_enrollments WHERE member_id = ?').run(id);
       db.prepare('UPDATE memberships SET notes = NULL WHERE member_id = ?').run(id);
       db.prepare('UPDATE access_events SET detail = NULL WHERE member_id = ?').run(id);
       db.prepare(`UPDATE audit_log SET details = '{"erased":true}' WHERE entity = 'member' AND entity_id = ? AND details IS NOT NULL`).run(id);
@@ -88,6 +94,7 @@ export function eraseMembers(db, { ids, userId, reason, photoDir }) {
     }
     if (n) audit(db, { userId, action: 'erase_members', entity: 'member', details: { count: n, reason } });
   })();
+  clearFaceCache();
   for (const p of photos) try { unlinkSync(join(photoDir, p)); } catch {}
   return n;
 }

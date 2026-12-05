@@ -12,7 +12,7 @@ Use **Check-in desk** (left menu). Keep it open all day.
 | Green: **Access granted** | Membership is valid | Nothing. If it says “Payment due”, remind them. |
 | Green, “Already checked in” | Scanned twice within 10 minutes | Nothing. It isn’t counted twice. |
 | Amber: **Membership expired** | Membership has ended | Send them to renew. If the owner allows it, use **Let them in anyway** and type the reason. |
-| Red: **Access denied** | Card or finger not recognised, or member archived | Search by name or phone. Check the photo. |
+| Red: **Access denied** | Card, finger or face not recognised, or member archived | Search by name or phone. Check the photo. |
 | Red: **Access denied**, “archived” | Member hasn’t come for 6+ months and was archived | Open the member → **Restore member** → **Renew**. |
 | “Scanner problem” | Fingerprint scanner not working | Use their QR card or search by name. Tell the owner. |
 
@@ -20,6 +20,9 @@ Use **Check-in desk** (left menu). Keep it open all day.
   the box first.
 - **No card:** type their name, phone number or member ID, press Check,
   check the photo, then press **Check in**.
+- **Face:** if face recognition is on, press **Turn on face camera** once
+  when the desk opens. Members just look at the camera. If it says **Face not
+  recognised**, press **Search by name instead** and check them in by name.
 - **No sound:** press **Turn on sound** on the desk screen, and check the
   speaker volume.
 
@@ -56,6 +59,16 @@ use their QR card. Then scan the same finger twice.
 
 If a member asks to remove their fingerprint: open the member → **Manage
 fingerprint** → **Delete**.
+
+## Face enrolment
+
+Open the member → **Enrol face**. Read the statement on screen to the member.
+Tick the box only if they agree; if not, they use their QR card or name. Press
+**Start camera and enrol** and ask them to look straight at the camera, without
+a cap or sunglasses, for a few seconds.
+
+If a member asks to remove their face: open the member → **Manage face** →
+**Delete**.
 
 ## WhatsApp
 

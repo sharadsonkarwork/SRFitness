@@ -36,7 +36,7 @@ test('history tables no longer cascade: deleting a member with history is refuse
     assert.equal(t.db.prepare('SELECT count(*) n FROM attendances').get().n, LEGACY.attendances);
     const ddl = t.db.prepare(`SELECT group_concat(sql) s FROM sqlite_master WHERE name IN ('attendances', 'transactions')`).get().s;
     assert.doesNotMatch(ddl, /ON DELETE CASCADE/);
-    assert.match(ddl, /member_id TEXT/);
+    assert.match(ddl, /member_id\s+TEXT/);
   } finally { t.cleanup(); }
 });
 

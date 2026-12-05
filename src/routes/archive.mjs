@@ -65,7 +65,7 @@ export default async function archiveRoutes(app) {
         : html`
           <form method="post" action="/archive/erase">${csrfField(req)}
             <div class="panel-head">
-              <p class="hint">Erasing removes names, phone numbers, photos and fingerprints. Payments and check-ins stay, so money totals don’t change.</p>
+              <p class="hint">Erasing removes names, phone numbers, photos, fingerprints and face codes. Payments and check-ins stay, so money totals don’t change.</p>
               <div class="btn-row">
                 <button class="btn" type="submit" name="scope" value="selected">Erase selected…</button>
                 <button class="btn btn-danger" type="submit" name="scope" value="all">Erase all ${count(counts.archived)} archived…</button>
@@ -105,7 +105,7 @@ export default async function archiveRoutes(app) {
       <h2>Erase personal details of ${count(n)} member${n === 1 ? '' : 's'}?</h2>
       <p>This can’t be undone in the app. For each member:</p>
       <ul>
-        <li><strong>Removed:</strong> name, phone number, photo, notes, QR code, WhatsApp messages, fingerprint records, and their details in the change history.</li>
+        <li><strong>Removed:</strong> name, phone number, photo, notes, QR code, WhatsApp messages, fingerprint and face records, and their details in the change history.</li>
         <li><strong>Kept:</strong> payments, receipt numbers, UPI references and check-ins, shown as “(deleted member)”. Money totals and charts don’t change.</li>
       </ul>
       <p>A backup is made first. Backups keep the old details until they’re deleted after ${Number(req.settings.backup_keep_days) || 30} days.</p>

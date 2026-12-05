@@ -9,6 +9,7 @@ payments, receipts, a check-in desk (QR and fingerprint) and attendance, built o
 | 1. Database audit and migration | Done: see [docs/phase-1-findings.md](docs/phase-1-findings.md) |
 | 2. Core: sign-in and roles, dashboard, members, trainers, renewals, payments, receipts | Done |
 | 3. Check-in desk: QR, search, Mantra MFS100 fingerprint, spoken results, attendance reports | Built and tested in software. **Fingerprint not yet tested on the gym’s scanner**: see [docs/fingerprint.md](docs/fingerprint.md) |
+| 3b. Face recognition check-in (webcam), with consent, encrypted face codes and search as the backup | Built and tested with a simulated camera. **Not yet tested on the gym’s webcam**: see [docs/face.md](docs/face.md) |
 | 4. WhatsApp reminders and opt-in, daily backups | Built and tested in software. Click-to-send works now; **the Cloud API hasn’t sent a real message yet**: see [docs/whatsapp.md](docs/whatsapp.md) |
 | 5. QA and documentation | Done in software: see [docs/qa-report.md](docs/qa-report.md). **On-site checks still to do on the gym PC:** [docs/go-live-checklist.md](docs/go-live-checklist.md) |
 
@@ -20,7 +21,7 @@ payments, receipts, a check-in desk (QR and fingerprint) and attendance, built o
 - [Windows PC setup, step by step](docs/windows-setup.md): installing on the gym PC, from Node.js to switch-over day.
 - [Front desk guide](docs/staff-guide.md): for staff, in plain language.
 - [Go-live checklist](docs/go-live-checklist.md): for installation day on the gym PC.
-- [Fingerprint](docs/fingerprint.md), [WhatsApp](docs/whatsapp.md), [QA report](docs/qa-report.md), [Phase 1 data findings](docs/phase-1-findings.md).
+- [Face recognition](docs/face.md), [Fingerprint](docs/fingerprint.md), [WhatsApp](docs/whatsapp.md), [QA report](docs/qa-report.md), [Phase 1 data findings](docs/phase-1-findings.md).
 
 ## Install on the gym PC (Windows 10/11)
 

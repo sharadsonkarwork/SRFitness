@@ -485,6 +485,85 @@ export const migrations = [
       db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run('auto_archive_months', '6');
     },
   },
+  {
+    version: 8,
+    name: 'Face recognition check-in: encrypted face codes with consent; "face" as a check-in method',
+    // The two history tables are rebuilt to widen their method rule. Foreign keys
+    // are off so dropping the old attendances table can't clear access_events links.
+    foreignKeysOff: true,
+    up(db) {
+      const before = {
+        att: db.prepare('SELECT count(*) n, coalesce(sum(id), 0) s FROM attendances').get(),
+        acc: db.prepare('SELECT count(*) n, coalesce(sum(coalesce(attendance_id, 0)), 0) s FROM access_events').get(),
+      };
+      db.exec(`
+        CREATE TABLE attendances_new (
+          id              INTEGER PRIMARY KEY,
+          member_id       TEXT NOT NULL REFERENCES members(member_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+          check_in        DATETIME,
+          method          TEXT CHECK (method IN ('qr','fingerprint','face','manual')),
+          recorded_by     INTEGER REFERENCES users(id),
+          override_reason TEXT
+        );
+        INSERT INTO attendances_new (id, member_id, check_in, method, recorded_by, override_reason)
+          SELECT id, member_id, check_in, method, recorded_by, override_reason FROM attendances;
+        DROP TABLE attendances;
+        ALTER TABLE attendances_new RENAME TO attendances;
+        CREATE INDEX idx_att_member_time ON attendances(member_id, check_in);
+        CREATE INDEX idx_att_time        ON attendances(check_in);
+
+        CREATE TABLE access_events_new (
+          id            INTEGER PRIMARY KEY,
+          at            TEXT NOT NULL,
+          method        TEXT NOT NULL CHECK (method IN ('qr','fingerprint','face','manual')),
+          member_id     TEXT REFERENCES members(member_id) ON DELETE SET NULL ON UPDATE CASCADE,
+          outcome       TEXT NOT NULL CHECK (outcome IN ('granted','already_in','override','expired','denied','error')),
+          reason        TEXT,
+          detail        TEXT,
+          attendance_id INTEGER REFERENCES attendances(id) ON DELETE SET NULL,
+          user_id       INTEGER REFERENCES users(id),
+          test          INTEGER NOT NULL DEFAULT 0 CHECK (test IN (0,1))
+        );
+        INSERT INTO access_events_new (id, at, method, member_id, outcome, reason, detail, attendance_id, user_id, test)
+          SELECT id, at, method, member_id, outcome, reason, detail, attendance_id, user_id, test FROM access_events;
+        DROP TABLE access_events;
+        ALTER TABLE access_events_new RENAME TO access_events;
+        CREATE INDEX idx_access_at ON access_events(at);
+        CREATE INDEX idx_access_member ON access_events(member_id, at);
+
+        -- A face code is a list of numbers worked out in the browser from the camera
+        -- picture; the picture itself is never sent or kept. Encrypted like fingerprints.
+        CREATE TABLE face_enrollments (
+          id              INTEGER PRIMARY KEY,
+          member_id       TEXT NOT NULL REFERENCES members(member_id) ON DELETE CASCADE ON UPDATE CASCADE,
+          descriptor_enc  BLOB,
+          model           TEXT NOT NULL,
+          samples         INTEGER NOT NULL,
+          consent_version TEXT NOT NULL,
+          consent_at      TEXT NOT NULL,
+          enrolled_at     TEXT NOT NULL,
+          enrolled_by     INTEGER NOT NULL REFERENCES users(id),
+          revoked_at      TEXT,
+          revoked_by      INTEGER REFERENCES users(id),
+          revoked_reason  TEXT,
+          CHECK ((revoked_at IS NULL) = (descriptor_enc IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX ux_face_live ON face_enrollments(member_id) WHERE revoked_at IS NULL;
+      `);
+      const after = {
+        att: db.prepare('SELECT count(*) n, coalesce(sum(id), 0) s FROM attendances').get(),
+        acc: db.prepare('SELECT count(*) n, coalesce(sum(coalesce(attendance_id, 0)), 0) s FROM access_events').get(),
+      };
+      if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error('Check-in history changed while rebuilding; nothing was changed.');
+      const set = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+      for (const [k, v] of Object.entries({
+        face_mode: 'off',          // off | on
+        face_threshold: '0.62',    // similarity needed to count as the same person (0–1)
+        face_margin: '0.06',       // how far ahead of the next-closest member the best match must be
+        face_live_check: 'on',     // on | off: the browser's photo/screen check
+      })) set.run(k, v);
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations.at(-1).version;
