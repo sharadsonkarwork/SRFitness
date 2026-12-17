@@ -253,16 +253,6 @@ if (isMain(import.meta.url)) {
   startScheduler(db, { log: (m) => app.log.info(m) });
   app.listen({ host, port }).then(() => {
     console.log(`SR Fitness is running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
-    const n = db.prepare('SELECT count(*) n FROM users').get().n;
-    console.log(`Database: ${resolve(dbPath)} (${n} sign-in account${n === 1 ? '' : 's'})`);
-  }, (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(`\nSR Fitness could not start: port ${port} is already in use.`);
-      console.error('Another copy of SR Fitness is probably still running, maybe from a different folder.');
-      console.error('The browser is talking to that copy, not this one. Close every SR Fitness window');
-      console.error('(or restart the computer), then start SR Fitness again from this folder.');
-    } else console.error(err);
-    process.exit(1);
   });
   const stop = () => app.close().then(() => { db.close(); process.exit(0); });
   process.on('SIGINT', stop);
