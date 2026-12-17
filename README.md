@@ -155,7 +155,7 @@ Every change is recorded in **Settings → Change history**.
 |---|---|
 | “Database not found” | Run the import (step 4). |
 | “gym.db-wal exists: close the old app” | The old app still has the database open. Close it and retry. |
-| Forgot the owner password | Stop the app, run `npm run create-owner -- owner "Owner Name"`, enter a new password. |
+| Forgot the owner password, or account locked | Stop the app, run `npm run create-owner -- owner "Owner Name"` (on Windows, double-click `scripts\reset-owner-password.bat`), enter a new password. This also unlocks the account. |
 | Staff account locked | Wait 15 minutes, or the owner sets a new password in Staff accounts. |
 | Port 3000 in use | `$env:PORT=3001; npm start` |
 | No sound at the desk | Press **Turn on sound**, check the PC volume, and in Windows Settings → Time & language → Speech, add an English (India) voice. |

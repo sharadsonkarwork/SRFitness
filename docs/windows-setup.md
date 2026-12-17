@@ -388,7 +388,7 @@ When the developer sends a new version:
 | Running scripts is disabled | You’re in PowerShell. Use Command Prompt instead. |
 | “Database not found” | The import didn’t finish. Do Part 5. |
 | Port 3000 is already in use | The app is already running in another window. Close the extra one. |
-| Forgot the owner password | Close the app. Run `npm run create-owner -- owner "Owner Name"` in `C:\SRFitness` and set a new password. |
+| Forgot the owner password, or "Too many wrong passwords" | Close the app. Double-click `scripts\reset-owner-password.bat` in `C:\SRFitness` (or run `npm run create-owner -- owner "Owner Name"`), type a new password, then start the app. This also unlocks the account. |
 | A staff account is locked | Wait 15 minutes, or the owner sets a new password in **Staff accounts**. |
 | No sound at the desk | Press **Turn on sound**, check the volume, and add the English (India) voice (Part 1). |
 | Dashboard warns “No backup” | Check the USB drive is plugged in, then **Backups → Back up now**. |
