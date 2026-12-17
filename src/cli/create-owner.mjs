@@ -13,14 +13,14 @@ import { audit } from '../lib/audit.mjs';
 
 const [username, displayName = username] = process.argv.slice(2);
 if (!username) { console.error('Usage: npm run create-owner -- <username> "<Display name>"'); process.exit(2); }
+const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const dbPath = process.env.SRF_DB ?? resolve(ROOT, 'data/srfitness.db');
+console.log(`Database: ${dbPath}`);
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const pw = await rl.question('New password (at least 10 characters): ');
 rl.close();
 const problem = passwordProblem(pw, username);
 if (problem) { console.error(problem); process.exit(1); }
-// Same database the app uses, wherever this is run from.
-const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const dbPath = process.env.SRF_DB ?? resolve(ROOT, 'data/srfitness.db');
 let db;
 try {
   // Bring the database up to date first, as the app does when it starts (a backup is made first).
@@ -43,4 +43,7 @@ if (existing) {
   audit(db, { action: 'cli_create_owner', entity: 'user', entityId: id });
   console.log(`Created owner ${username}.`);
 }
+const accounts = db.prepare('SELECT username FROM users WHERE active = 1 ORDER BY username').all().map((u) => u.username);
+console.log(`Accounts in this database: ${accounts.join(', ')}`);
+console.log('The app window must show the same "Database:" line when it starts, or it is using a different copy.');
 db.close();
