@@ -4,9 +4,7 @@
 // Prompts for the password. Creates a new owner or resets an existing user to owner.
 import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { openDb } from '../db/connection.mjs';
-import { upgradeDatabase } from '../db/upgrade.mjs';
 import { hashPassword, passwordProblem } from '../lib/auth.mjs';
 import { nowStamp } from '../lib/dates.mjs';
 import { audit } from '../lib/audit.mjs';
@@ -18,18 +16,7 @@ const pw = await rl.question('New password (at least 10 characters): ');
 rl.close();
 const problem = passwordProblem(pw, username);
 if (problem) { console.error(problem); process.exit(1); }
-// Same database the app uses, wherever this is run from.
-const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const dbPath = process.env.SRF_DB ?? resolve(ROOT, 'data/srfitness.db');
-let db;
-try {
-  // Bring the database up to date first, as the app does when it starts (a backup is made first).
-  upgradeDatabase(dbPath, { log: () => {} });
-  db = openDb(dbPath);
-} catch (err) {
-  console.error(`\nCould not open the SR Fitness database.\n${err.message}\nNothing was changed.`);
-  process.exit(1);
-}
+const db = openDb(process.env.SRF_DB ?? resolve('data/srfitness.db'));
 const now = nowStamp();
 const hash = await hashPassword(pw);
 const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
