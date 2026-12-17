@@ -76,14 +76,6 @@ export default async function authRoutes(app) {
         ${field({ name: 'password', label: 'Password', type: 'password', required: true, attrs: { autocomplete: 'current-password', autofocus: Boolean(username) } })}
         <button class="btn btn-primary btn-block" type="submit">Sign in</button>
       </form>
-      <details class="auth-help">
-        <summary>Forgot your password?</summary>
-        <p><strong>Staff:</strong> ask the owner to set a new password in Staff accounts.</p>
-        <p><strong>Owner:</strong> on the computer that runs SR Fitness, close the app, open a command window in the SR Fitness folder and run:</p>
-        <p><code>npm run create-owner -- owner "Your Name"</code></p>
-        <p>Replace <code>owner</code> with your username. Type a new password when asked, then start the app again.</p>
-        <p>After 5 wrong passwords an account is locked for 15 minutes.</p>
-      </details>
     </div>`;
 
   app.get('/login', async (req, reply) => {
