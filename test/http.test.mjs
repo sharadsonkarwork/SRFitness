@@ -43,6 +43,8 @@ test('sign-in: wrong password is rejected, five failures lock the account', asyn
     const locked = await c.post('/login', { username: 'desk', password: 'correct horse battery' });
     assert.equal(locked.statusCode, 429);
     assert.match(locked.body, /Too many wrong passwords/);
+    assert.match(locked.body, /Forgot your password\?/, 'sign-in page explains how to recover access');
+    assert.match(locked.body, /npm run create-owner/);
   } finally { await s.done(); }
 });
 
