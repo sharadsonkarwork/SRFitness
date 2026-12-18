@@ -336,17 +336,12 @@ a.stat:hover { box-shadow: var(--shadow-lift), var(--edge); transform: translate
 .stat-warn .stat-note::before { background: var(--warn-dot); }
 .stat-ok .stat-note::before { background: var(--ok-dot); }
 .stat-brand .stat-note::before { background: var(--accent); }
-@media (min-width: 901px) {
-  .stats:has(.stat-lead) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .stats:has(.stat-lead) .stat { grid-column: span 2; }
-  .stats .stat-lead { grid-column: span 3; }
-  .stat-lead .stat-value { font-size: var(--fs-4xl); }
+/* Dashboard: five cards of equal width in one row once there is room for it. */
+@media (min-width: 1100px) {
+  .stats:has(.stat-lead) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-@media (min-width: 88rem) {
-  .stats:has(.stat-lead) { grid-template-columns: 1.35fr 1.35fr 1fr 1fr 1fr; }
-  .stats:has(.stat-lead) .stat { grid-column: auto; }
-  .stats:has(.stat-lead) .stat:not(.stat-lead) { padding-inline: var(--sp-4); }
-  .stats:has(.stat-lead) .stat:not(.stat-lead) .stat-value { font-size: var(--fs-2xl); }
+@media (min-width: 1100px) and (max-width: 1399px) {
+  .stats:has(.stat-lead) .stat { padding-inline: var(--sp-4); }
 }
 .section-label { font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); margin: var(--sp-5) 0 var(--sp-2); }
 
