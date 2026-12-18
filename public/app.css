@@ -178,6 +178,7 @@ legend { font-weight: 700; padding: 0 var(--sp-2); }
 .panel-dark .muted, .panel-dark .hint { color: var(--on-ink-muted); }
 .panel-dark :focus-visible { outline-color: #fff; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: var(--sp-4); align-items: start; }
+.cols-equal { align-items: stretch; margin-bottom: var(--sp-4); }
 .cols > .panel { margin-bottom: 0; }
 .stack > * + * { margin-top: var(--sp-4); }
 .empty { text-align: center; padding: var(--sp-7) var(--sp-4); color: var(--text-muted); background: var(--surface); border-radius: var(--radius-lg); }

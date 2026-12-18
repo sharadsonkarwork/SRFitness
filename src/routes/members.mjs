@@ -288,7 +288,7 @@ export default async function memberRoutes(app) {
       body: html`
         ${issues.length ? html`<div class="notice notice-warn"><strong>Imported data to check:</strong>
           <ul>${issues.map((i) => html`<li>${i.detail} <a href="/data-issues/${i.id}">Review</a></li>`)}</ul></div>` : ''}
-        <div class="cols">
+        <div class="cols cols-equal">
           <section class="panel" aria-labelledby="h-details">
             <h2 id="h-details">Details</h2>
             <dl class="facts">
