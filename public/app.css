@@ -122,8 +122,20 @@ textarea { min-height: 5rem; resize: vertical; }
 input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; min-height: 0; accent-color: var(--ink); margin: 0; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
 input[readonly] { background: var(--surface-2); }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: var(--sp-4) var(--sp-5); }
-.field { display: flex; flex-direction: column; gap: var(--sp-1); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: var(--sp-5); align-items: start; }
+/* Label, then the box, then any error and hint underneath, so boxes in one row line up. */
+.field { display: flex; flex-direction: column; gap: var(--sp-2); }
+.field > .field-error, .field > .hint { margin-top: calc(var(--sp-1) * -1 + 2px); }
+/* Breathing room between the blocks of a form card. */
+.panel > :is(.field, .field-check, .form-grid, fieldset, .summary-box, .btn-row, [data-ref-field], details) { margin-top: var(--sp-5); }
+.panel > :is(h2, h3, .panel-head, .hint, input[type="hidden"]) + :is(.field, .field-check, .form-grid, fieldset, .summary-box, .btn-row, [data-ref-field], details) { margin-top: 0; }
+.panel > h2:first-of-type { margin-bottom: var(--sp-4); }
+.panel > :first-child { margin-top: 0; }
+/* Sections inside one long form card (Settings): space and a divider above each heading. */
+.panel > h2:not(:first-of-type) { margin: var(--sp-6) 0 var(--sp-4); padding-top: var(--sp-5); border-top: 1px solid var(--border); font-size: var(--fs-lg); }
+.panel > h3 { margin: var(--sp-5) 0 var(--sp-3); font-size: var(--fs-md); }
+.panel > .field-check + .field-check { margin-top: var(--sp-2); }
+.panel > fieldset { margin-bottom: 0; }
 .field-wide { grid-column: 1 / -1; }
 .field label { font-weight: 650; font-size: var(--fs-sm); }
 .optional { font-weight: 400; color: var(--text-muted); }

@@ -165,9 +165,9 @@ export function field({ name, label, type = 'text', value, error, hint, required
   }
   return html`<div class="field${wide ? ' field-wide' : ''}${error ? ' has-error' : ''}">
     <label for="${id}">${label}${!required && optionalTag ? html` <span class="optional">(optional)</span>` : ''}</label>
-    ${hint ? html`<p class="hint" id="${id}-hint">${hint}</p>` : ''}
-    ${error ? html`<p class="field-error" id="${id}-error"><span aria-hidden="true">!</span> ${error}</p>` : ''}
     ${control}
+    ${error ? html`<p class="field-error" id="${id}-error"><span aria-hidden="true">!</span> ${error}</p>` : ''}
+    ${hint ? html`<p class="hint" id="${id}-hint">${hint}</p>` : ''}
   </div>`;
 }
 
