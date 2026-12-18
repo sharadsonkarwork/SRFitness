@@ -738,12 +738,12 @@ export default async function memberRoutes(app) {
     const byMonth = db.prepare(`SELECT substr(check_in, 1, 7) month, count(*) n FROM attendances WHERE member_id = ? GROUP BY 1 ORDER BY 1 DESC LIMIT 12`).all(m.member_id);
     return reply.page({ title: `Attendance: ${displayName(m.name)}`, active: 'members', crumbs: [{ href: '/members', label: 'Members' }, { href: `/members/${m.member_id}`, label: displayName(m.name) }],
       body: html`
-        <div class="cols">
-          <section class="panel"><h2>Visits per month</h2>
+        <div class="cols cols-equal">
+          <section class="panel" aria-labelledby="h-month"><h2 id="h-month">Visits per month</h2>
             ${byMonth.length ? html`<table><thead><tr><th scope="col">Month</th><th scope="col" class="num">Visits</th></tr></thead><tbody>${byMonth.map((r) => html`<tr><td>${displayDate(r.month + '-01').replace(/^1 /, '')}</td><td class="num">${r.n}</td></tr>`)}</tbody></table>` : html`<p class="muted">No visits.</p>`}
           </section>
-          <section class="panel"><h2>Every check-in</h2>
-            ${rows.length ? html`<table><thead><tr><th scope="col">Date and time</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${displayDateTime(r.check_in)}</td></tr>`)}</tbody></table>
+          <section class="panel scroll-panel" aria-labelledby="h-every"><h2 id="h-every">Every check-in</h2>
+            ${rows.length ? html`<div class="scroll-area" tabindex="0" role="region" aria-label="Check-in list, scrolls"><table><thead><tr><th scope="col">Date and time</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${displayDateTime(r.check_in)}</td></tr>`)}</tbody></table></div>
             ${pagination({ ...pg, path: `/members/${m.member_id}/attendance`, noun: 'visits' })}` : html`<p class="muted">No visits.</p>`}
           </section>
         </div>` });
