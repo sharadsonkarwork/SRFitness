@@ -1,7 +1,7 @@
 // Owner → Archive: members archived as inactive, and erasing their personal details in bulk.
 
 import { html, raw } from '../lib/html.mjs';
-import { displayDate, displayDateTime } from '../lib/dates.mjs';
+import { datesInText, displayDate, displayDateTime } from '../lib/dates.mjs';
 import { count, displayName } from '../lib/format.mjs';
 import { archiveMonthsOf, eraseMembers, findInactive } from '../lib/archive.mjs';
 import { runArchive, runBackup, lastRun } from '../lib/jobs.mjs';
@@ -45,7 +45,7 @@ export default async function archiveRoutes(app) {
           <div class="panel-head"><h2 id="h-auto">Automatic archiving</h2><a href="/settings#archive">Change in Settings</a></div>
           ${months ? html`<p>Once a day, members with <strong>no check-in, no payment and no valid membership for ${months} months</strong> are archived, unless they owe money. Archived members can’t check in and are hidden from the member list and dashboard. Their history is kept, and you can restore anyone from their profile.</p>`
             : html`<p><strong>Automatic archiving is off.</strong> Turn it on in Settings.</p>`}
-          <p class="hint">${last ? html`Last run ${displayDateTime(last.finished_at)}: ${last.detail}` : 'Not run yet.'}</p>
+          <p class="hint">${last ? html`Last run ${displayDateTime(last.finished_at)}: ${datesInText(last.detail)}` : 'Not run yet.'}</p>
           ${months ? html`<form method="post" action="/archive/run" class="btn-row">${csrfField(req)}
             <button class="btn ${pending ? 'btn-primary' : ''}" type="submit">Archive inactive members now</button>
             <span class="hint">${pending ? `${count(pending)} member${pending === 1 ? '' : 's'} would be archived today.` : 'Nobody is due to be archived today.'}</span>
@@ -81,7 +81,7 @@ export default async function archiveRoutes(app) {
                 <td class="check-col"><input type="checkbox" name="ids" value="${m.member_id}" id="sel-${m.member_id}" aria-label="Select ${displayName(m.name)}"></td>
                 <td data-label="Member">${person({ name: displayName(m.name), href: `/members/${m.member_id}`, sub: m.member_id })}</td>
                 <td data-label="Archived" class="nowrap">${displayDate(m.archived_at?.slice(0, 10))}</td>
-                <td data-label="Reason">${m.archived_reason}</td>
+                <td data-label="Reason">${datesInText(m.archived_reason)}</td>
                 <td data-label="Membership ended" class="nowrap">${m.expiration_date ? displayDate(m.expiration_date) : '—'}</td>
                 <td data-label="Last visit" class="nowrap">${m.last_visit ? displayDate(m.last_visit) : '—'}</td>
               </tr>`)}</tbody>

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { html, raw } from '../lib/html.mjs';
-import { addDays, displayDate, displayDateTime, isIsoDate, nowStamp, today } from '../lib/dates.mjs';
+import { addDays, datesInText, displayDate, displayDateTime, isIsoDate, nowStamp, today } from '../lib/dates.mjs';
 import { rupees, count, displayName, formatPhone, METHOD_LABELS } from '../lib/format.mjs';
 import { audit, diff } from '../lib/audit.mjs';
 import {
@@ -304,7 +304,7 @@ export default async function memberRoutes(app) {
                   ${m.whatsapp_opt_in !== 0 ? html`<button class="btn" name="answer" value="no" type="submit">${m.whatsapp_opt_in === 1 ? 'Record: stop reminders' : 'Record: declined'}</button>` : ''}
                 </form></dd>`}
               ${m.notes ? html`<dt>Notes</dt><dd>${m.notes}</dd>` : ''}
-              ${m.status === 'archived' ? html`<dt>Archived</dt><dd>${displayDateTime(m.archived_at)}: ${m.archived_reason}</dd>` : ''}
+              ${m.status === 'archived' ? html`<dt>Archived</dt><dd>${displayDateTime(m.archived_at)}: ${datesInText(m.archived_reason)}</dd>` : ''}
             </dl>
           </section>
           ${m.erased_at ? html`<section class="panel" aria-labelledby="h-erased"><h2 id="h-erased">Personal details erased</h2>

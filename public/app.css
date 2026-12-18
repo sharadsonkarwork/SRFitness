@@ -226,15 +226,22 @@ input[readonly] { background: var(--surface-2); }
 /* Label, then the box, then any error and hint underneath, so boxes in one row line up. */
 .field { display: flex; flex-direction: column; gap: var(--sp-2); }
 .field > .field-error, .field > .hint { margin-top: calc(var(--sp-1) * -1 + 2px); }
-/* Breathing room between the blocks of a form card. */
-.panel > :is(.field, .field-check, .form-grid, fieldset, .summary-box, .btn-row, [data-ref-field], details) { margin-top: var(--sp-5); }
-.panel > :is(h2, h3, .panel-head, .hint, input[type="hidden"]) + :is(.field, .field-check, .form-grid, fieldset, .summary-box, .btn-row, [data-ref-field], details) { margin-top: 0; }
+/* Vertical rhythm in a card and in a form inside a card: 24px between blocks
+   (fields, groups, notes, buttons), 12px between a note and the button it explains,
+   nothing above the first block or under a heading. */
+:is(.panel, .panel > form) > :is(.field, .field-check, .form-grid, fieldset, .summary-box, .btn-row, [data-ref-field], details, p.hint, .btn) { margin-top: var(--sp-5); }
+:is(.panel, .panel > form) > :first-child { margin-top: 0; }
+:is(.panel, .panel > form) > :is(h2, h3, .panel-head, input[type="hidden"]) + * { margin-top: 0; }
+:is(.panel, .panel > form) > p.hint + :is(.btn, .btn-row) { margin-top: var(--sp-3); }
+:is(.panel, .panel > form) > :is(.field, .field-check, .form-grid, fieldset, .row-list, .table-wrap, figure, ul, ol) + p { margin-top: var(--sp-4); }
+.panel > p.hint + :is(figure, .table-wrap, .chart-fig) { margin-top: var(--sp-3); }
+/* Page-level intro text sits 16px above whatever follows it. */
+.main > p:not(.result-count) { margin: 0 0 var(--sp-4); }
 .panel > h2:first-of-type { margin-bottom: var(--sp-4); }
-.panel > :first-child { margin-top: 0; }
 /* Sections inside one long form card (Settings): space and a divider above each heading. */
 .panel > h2:not(:first-of-type) { margin: var(--sp-6) 0 var(--sp-4); padding-top: var(--sp-5); border-top: 1px solid var(--border); font-size: var(--fs-lg); }
 .panel > h3 { margin: var(--sp-5) 0 var(--sp-3); font-size: var(--fs-md); }
-.panel > .field-check + .field-check { margin-top: var(--sp-2); }
+:is(.panel, .panel > form) > .field-check + .field-check { margin-top: var(--sp-2); }
 .panel > fieldset { margin-bottom: 0; }
 .field-wide { grid-column: 1 / -1; }
 .field label { font-weight: 500; font-size: var(--fs-sm); }
@@ -368,7 +375,7 @@ th a { color: inherit; }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; margin-bottom: var(--sp-4); }
 .toolbar .field { min-width: min(11rem, 100%); }
 .toolbar .grow { flex: 1; min-width: min(14rem, 100%); }
-.chips { display: inline-flex; flex-wrap: wrap; gap: 2px; list-style: none; padding: 4px; margin: 0 0 var(--sp-4); background: rgb(255 255 255 / .55); box-shadow: inset 0 0 0 1px var(--border); border-radius: var(--pill); }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 4px 2px; list-style: none; padding: 4px; margin: 0 0 var(--sp-4); background: rgb(255 255 255 / .55); box-shadow: inset 0 0 0 1px var(--border); border-radius: 22px; } /* a pill on one row, a rounded box when it wraps */
 .panel .chips { background: var(--surface-2); }
 .chips a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--sp-4); border-radius: var(--pill); color: var(--text-muted); text-decoration: none; font-size: var(--fs-sm); font-weight: 500; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .chips a:hover { background: rgb(255 255 255 / .8); color: var(--text); }
@@ -615,7 +622,7 @@ dd .btn-row { margin-top: var(--sp-2); }
   dl.facts { grid-template-columns: 1fr; gap: 0 var(--sp-4); }
   dl.facts dd { margin-bottom: var(--sp-2); }
   .stats { grid-template-columns: minmax(0, 1fr); }
-  .chips { display: flex; border-radius: var(--radius-lg); }
+  .chips { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; }

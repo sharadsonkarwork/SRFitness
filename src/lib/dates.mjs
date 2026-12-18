@@ -61,6 +61,11 @@ export function financialYear(date) {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** '2026-12-05' -> '5 Dec 2026'. Returns '—' for empty values. */
+/** Rewrites any YYYY-MM-DD dates inside a sentence as display dates (for stored notes). */
+export function datesInText(s) {
+  return String(s ?? '').replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (d) => displayDate(d));
+}
+
 export function displayDate(s) {
   if (!s) return '—';
   const [y, m, d] = String(s).slice(0, 10).split('-');
