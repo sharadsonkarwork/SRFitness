@@ -75,11 +75,11 @@ export default async function dashboardRoutes(app) {
           If the gym has been recording visits or payments somewhere else, import the latest data before relying on “today” and “active” figures.</div>` : ''}
         <h2 class="visually-hidden">Summary</h2>
         <div class="stats">
-          ${stat('/members?filter=active', 'Active memberships', count(c.active), `${count(c.all)} registered`, 'stat-ok')}
+          ${stat('/members?filter=active', 'Active memberships', count(c.active), `${count(c.all)} registered`, 'stat-ok stat-lead')}
+          ${stat(`/payments?from=${t}&to=${t}`, 'Collected today', rupees(money.today), `${rupees(money.month)} this month`, 'stat-brand stat-lead')}
           ${stat(`/attendance?from=${t}&to=${t}`, 'Check-ins today', count(att.n), `${count(att.u)} different member${att.u === 1 ? '' : 's'}`, 'stat-brand')}
-          ${stat(`/payments?from=${t}&to=${t}`, 'Collected today', rupees(money.today), `${rupees(money.month)} this month`, 'stat-brand')}
           ${stat('/members?filter=expiring&sort=expiry', `Expiring in ${soonDays} days`, count(c.expiring), `${count(c.expired)} already expired`, 'stat-warn')}
-          ${stat('/members?filter=unpaid&sort=balance&dir=desc', 'Outstanding dues', rupees(outstanding.s), `${count(outstanding.n)} member${outstanding.n === 1 ? '' : 's'} owe money`, outstanding.s ? 'stat-warn' : '')}
+          ${stat('/members?filter=unpaid&sort=balance&dir=desc', 'Outstanding dues', rupees(outstanding.s), `${count(outstanding.n)} member${outstanding.n === 1 ? '' : 's'} ${outstanding.n === 1 ? 'owes' : 'owe'} money`, outstanding.s ? 'stat-warn' : '')}
         </div>
 
         <div class="dash">

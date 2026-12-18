@@ -154,7 +154,7 @@ kbd { font: 600 var(--fs-xs) var(--font); border: 1px solid var(--border); borde
 .brand-mobile { display: none; margin: 0; }
 .nav-group { margin: var(--sp-4) 0 var(--sp-1); padding: 0 var(--sp-3); font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); }
 .sidebar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.sidebar a:not(.brand) { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--target); padding: 0 var(--sp-2) 0 var(--sp-3); border-radius: var(--radius); color: var(--text); text-decoration: none; font-weight: 550; font-size: .9375rem; }
+.sidebar a:not(.brand) { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--target); padding: 0 var(--sp-2) 0 var(--sp-3); border-radius: var(--radius); color: var(--text); text-decoration: none; font-weight: 500; font-size: .9375rem; }
 .sidebar a:not(.brand) .icon { width: 30px; height: 30px; padding: 6px; border-radius: 50%; background: var(--surface); }
 .sidebar a:not(.brand):hover { background: var(--hover); color: var(--text); }
 .sidebar a[aria-current="page"], .sidebar a[aria-current="page"]:hover { background: var(--ink); color: var(--on-ink); }
@@ -176,7 +176,7 @@ kbd { font: 600 var(--fs-xs) var(--font); border: 1px solid var(--border); borde
 .topsearch > .search-icon { position: absolute; left: var(--sp-4); width: 20px; height: 20px; color: var(--text); pointer-events: none; }
 .topsearch input { border-radius: var(--radius); padding-left: 2.75rem; padding-right: 2.5rem; background: var(--surface); border-color: var(--border-strong); }
 .topsearch kbd { position: absolute; right: var(--sp-3); pointer-events: none; }
-.today-chip { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0 0 0 auto; min-height: var(--target); padding: 0 var(--sp-4); border-radius: var(--radius); background: var(--surface); font-size: var(--fs-sm); font-weight: 550; white-space: nowrap; }
+.today-chip { display: inline-flex; align-items: center; gap: var(--sp-2); margin: 0 0 0 auto; min-height: var(--target); padding: 0 var(--sp-4); border-radius: var(--radius); background: var(--surface); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; }
 .today-chip .icon { color: var(--text-muted); width: 18px; height: 18px; }
 .main { min-width: 0; outline: none; padding: var(--sp-1) var(--sp-1) var(--sp-7); }
 .nav-toggle { display: none; }
@@ -291,7 +291,7 @@ legend { font-weight: 600; padding: 0 var(--sp-2); }
 .empty h2 { color: var(--text); font-size: var(--fs-lg); }
 dl.facts { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: var(--sp-3) var(--sp-5); margin: 0; }
 dl.facts dt { color: var(--text-muted); font-size: var(--fs-sm); padding-top: 2px; }
-dl.facts dd { margin: 0; font-weight: 550; }
+dl.facts dd { margin: 0; font-weight: 500; }
 
 /* ----- Avatars and people ----- */
 .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); display: inline-grid; place-items: center; font-weight: 500; font-size: var(--fs-xl); object-fit: cover; flex: none; }
@@ -312,13 +312,25 @@ dl.facts dd { margin: 0; font-weight: 550; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
 .stat { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-lg); padding: var(--sp-4) var(--sp-5); text-decoration: none; color: var(--text); box-shadow: var(--shadow); border: 1px solid transparent; }
 a.stat:hover { border-color: var(--border-strong); color: var(--text); }
-.stat-label { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 550; }
+.stat-label { font-size: var(--fs-sm); color: var(--text-muted); font-weight: 500; }
 .stat-value { font-size: var(--fs-3xl); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: var(--sp-2); }
-.stat-note { display: flex; align-items: center; gap: .4rem; font-size: var(--fs-xs); color: var(--text-muted); margin-top: var(--sp-2); font-weight: 550; }
+.stat-note { display: flex; align-items: center; gap: .4rem; font-size: var(--fs-xs); color: var(--text-muted); margin-top: var(--sp-2); font-weight: 500; }
 .stat-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex: none; }
 .stat-warn .stat-note::before { background: var(--warn-dot); }
 .stat-ok .stat-note::before { background: var(--ok-dot); }
 .stat-brand .stat-note::before { background: var(--brand); }
+@media (min-width: 901px) {
+  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stat { grid-column: span 2; }
+  .stat-lead { grid-column: span 3; }
+  .stat-lead .stat-value { font-size: 2.5rem; }
+}
+@media (min-width: 88rem) {
+  .stats { grid-template-columns: 1.35fr 1.35fr 1fr 1fr 1fr; }
+  .stat, .stat-lead { grid-column: auto; }
+  .stat:not(.stat-lead) { padding-inline: var(--sp-4); }
+  .stat:not(.stat-lead) .stat-value { font-size: var(--fs-2xl); }
+}
 .section-label { font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); margin: var(--sp-5) 0 var(--sp-2); }
 
 /* ----- Tables ----- */
@@ -573,6 +585,7 @@ dd .btn-row { margin-top: var(--sp-2); }
   dl.facts { grid-template-columns: 1fr; gap: 0; }
   dl.facts dd { margin-bottom: var(--sp-3); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .stat { padding: var(--sp-3) var(--sp-4); }
   .stat-value { font-size: var(--fs-2xl); }
   .panel { padding: var(--sp-4); }
@@ -580,7 +593,7 @@ dd .btn-row { margin-top: var(--sp-2); }
   .table-responsive tr { display: block; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
   .table-responsive tbody tr:last-child { border-bottom: 0; }
   .table-responsive td { display: flex; justify-content: space-between; gap: var(--sp-3); border: 0; padding: var(--sp-1) 0; }
-  .table-responsive td::before { content: attr(data-label); color: var(--text-muted); font-weight: 550; }
+  .table-responsive td::before { content: attr(data-label); color: var(--text-muted); font-weight: 500; }
   .table-responsive td.num { text-align: right; }
 }
 @media (max-width: 420px) {
