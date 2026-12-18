@@ -13,7 +13,7 @@ import {
   soonDaysOf, normalisePhone, isValidPhone, newQrToken, validateMoney,
 } from '../lib/memberships.mjs';
 import { listMembers, memberCounts, memberBalance, MEMBER_FILTERS, MEMBER_SORTS } from '../lib/queries.mjs';
-import { csrfField, errorSummary, field, badge, pagination, paging, PAGE_SIZES, emptyState, person, initials, tint } from '../views/layout.mjs';
+import { csrfField, errorSummary, field, badge, pagination, paging, PAGE_SIZES, emptyState, person, initials, tint, endsOn } from '../views/layout.mjs';
 import { revokeAll } from './biometrics.mjs';
 import { revokeFaces } from '../lib/face.mjs';
 import { csvResponse } from './util.mjs';
@@ -146,7 +146,7 @@ export default async function memberRoutes(app) {
                 <td data-label="Member ID" class="mono">${m.member_id}</td>
                 <td data-label="Phone" class="nowrap">${formatPhone(m.phone_number)}</td>
                 <td data-label="Registered" class="nowrap">${m.registration_date_approx ? html`<span title="Imported: on or before this date">≤ ${displayDate(m.registration_date)}</span>` : displayDate(m.registration_date)}</td>
-                <td data-label="Expires" class="nowrap">${displayDate(m.expiration_date)}</td>
+                <td data-label="Expires" class="nowrap">${endsOn(m.expiration_date)}</td>
                 <td data-label="Status">${badge(memberStatus(m, { today: t, soonDays }))}</td>
                 <td data-label="Due" class="num">${m.balance > 0 ? rupees(m.balance) : '—'}</td>
                 <td data-label="Last visit" class="nowrap">${m.last_visit ? displayDate(m.last_visit) : '—'}</td>
@@ -295,7 +295,7 @@ export default async function memberRoutes(app) {
               <dt>Member ID</dt><dd class="mono">${m.member_id}</dd>
               ${m.erased_at ? '' : html`<dt>Mobile</dt><dd>${formatPhone(m.phone_number)}${isValidPhone(m.phone_number) ? '' : html` ${badge('due')} <span class="muted">Not a valid mobile number</span>`}</dd>`}
               <dt>Registered</dt><dd>${m.registration_date_approx ? html`On or before ${displayDate(m.registration_date)} <span class="muted">(joined before records began)</span>` : displayDate(m.registration_date)}</dd>
-              <dt>Membership expires</dt><dd><strong>${displayDate(m.expiration_date)}</strong>${legacyExpiryDiffers ? html` <span class="muted">(imported as ${displayDate(m.legacy_expiration_date)})</span>` : ''}</dd>
+              <dt>Membership expires</dt><dd>${endsOn(m.expiration_date)}${legacyExpiryDiffers ? html` <span class="muted">(imported as ${displayDate(m.legacy_expiration_date)})</span>` : ''}</dd>
               <dt>Outstanding</dt><dd>${balance > 0 ? html`<strong>${rupees(balance)}</strong>` : '₹0'}${periods.some((p) => p.source === 'legacy') ? html` <span class="muted">· dues before this system are unknown</span>` : ''}</dd>
               <dt>Total paid</dt><dd>${rupees(totalPaid)} <span class="muted">across ${payments.filter((p) => p.kind === 'payment').length} payments</span></dd>
               ${m.erased_at ? '' : html`<dt>WhatsApp reminders</dt><dd>${m.whatsapp_opt_in === 1 ? `Agreed ${displayDate(m.whatsapp_opt_in_at?.slice(0, 10))}` : m.whatsapp_opt_in === 0 ? `Declined ${m.whatsapp_opt_in_at ? displayDate(m.whatsapp_opt_in_at.slice(0, 10)) : ''}` : m.whatsapp_opt_in_requested_at ? `Asked ${displayDate(m.whatsapp_opt_in_requested_at.slice(0, 10))}, no reply yet` : 'Not asked yet'}

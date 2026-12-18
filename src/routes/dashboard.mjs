@@ -4,7 +4,7 @@ import { count, displayName, rupees, METHOD_LABELS } from '../lib/format.mjs';
 import { soonDaysOf } from '../lib/memberships.mjs';
 import { memberCounts } from '../lib/queries.mjs';
 import { barChart } from '../views/charts.mjs';
-import { person } from '../views/layout.mjs';
+import { person, endsOn } from '../views/layout.mjs';
 
 /** Stacked bar drawn in SVG (sizes are attributes, so the strict CSP holds). Decorative: the list below has the numbers. */
 function shareBar(values) {
@@ -86,7 +86,7 @@ export default async function dashboardRoutes(app) {
           <div>
             <section class="panel" aria-labelledby="h-c1">
               <div class="panel-head"><h2 id="h-c1">Check-ins, last 30 days</h2><a href="/attendance?from=${days[0]}&to=${t}">Attendance</a></div>
-              ${barChart({ id: 'c1', title: 'Check-ins per day, last 30 days', width: 760, height: 200, labels: 10, data: days.map((d) => ({ label: displayDate(d), short: `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`, value: dayCounts.get(d) ?? 0 })) })}
+              ${barChart({ id: 'c1', title: 'Check-ins per day, last 30 days', highlightLast: true, width: 760, height: 200, labels: 10, data: days.map((d) => ({ label: displayDate(d), short: `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`, value: dayCounts.get(d) ?? 0 })) })}
             </section>
             <section class="panel" aria-labelledby="h-l3">
               <div class="panel-head"><h2 id="h-l3">Recent check-ins</h2><a href="/attendance?from=${addDays(t, -6)}&to=${t}">See all</a></div>
@@ -97,12 +97,12 @@ export default async function dashboardRoutes(app) {
                   <td data-label="Member">${person({ name: displayName(a.name), href: `/members/${a.member_id}` })}</td>
                   <td data-label="Checked in" class="nowrap">${displayDateTime(a.check_in)}</td>
                   <td data-label="How">${METHOD_IN[a.method] ?? 'Imported'}</td>
-                  <td data-label="Membership ends" class="nowrap">${a.expiration_date ? displayDate(a.expiration_date) : '—'}</td>
+                  <td data-label="Membership ends" class="nowrap">${a.expiration_date ? endsOn(a.expiration_date) : '—'}</td>
                 </tr>`)}</tbody></table></div>` : html`<p class="muted">No check-ins yet.</p>`}
             </section>
             <div class="cols">
               <section class="panel" aria-labelledby="h-c2"><h2 id="h-c2">Check-ins per month</h2>
-                ${barChart({ id: 'c2', title: 'Check-ins per month, last 12 months', width: 420, height: 190, labels: 6, data: months.map((m) => ({ label: monthLabel(m), short: MONTHS[Number(m.slice(5)) - 1], value: monthAtt.get(m) ?? 0 })) })}
+                ${barChart({ id: 'c2', title: 'Check-ins per month, last 12 months', highlightLast: true, width: 420, height: 190, labels: 6, data: months.map((m) => ({ label: monthLabel(m), short: MONTHS[Number(m.slice(5)) - 1], value: monthAtt.get(m) ?? 0 })) })}
               </section>
               <section class="panel" aria-labelledby="h-l4"><div class="panel-head"><h2 id="h-l4">Latest registrations</h2><a href="/members?sort=registered&dir=desc">See all</a></div>
                 <ul class="row-list">${latest.slice(0, 6).map((m) => html`<li>${person({ name: displayName(m.name), href: `/members/${m.member_id}`, sub: m.member_id })}<span class="meta">${m.registration_date_approx ? '≤ ' : ''}${displayDate(m.registration_date)}</span></li>`)}</ul>

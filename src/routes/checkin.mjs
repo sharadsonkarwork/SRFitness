@@ -7,7 +7,7 @@
 import { html, raw } from '../lib/html.mjs';
 import { displayDate, displayDateTime, nowStamp, today } from '../lib/dates.mjs';
 import { displayName, rupees } from '../lib/format.mjs';
-import { csrfField, badge, noticeBox } from '../views/layout.mjs';
+import { csrfField, badge, noticeBox, endsOn } from '../views/layout.mjs';
 import { avatar } from './members.mjs';
 import {
   describe, evaluateEntry, findByQr, getMember, identify, parseQr, recordAttempt, recordError, searchMembers,
@@ -45,9 +45,9 @@ export default async function checkinRoutes(app) {
     const lines = [];
     if (r.test) lines.push(html`<strong>Test mode:</strong> no attendance was recorded.`);
     if (r.reasonText ?? d.reasonText) lines.push(r.reasonText ?? d.reasonText);
-    if (m && r.outcome === 'expired') lines.push(html`Expired on <strong>${displayDate(m.expiration_date)}</strong>${r.daysAgo > 0 ? ` (${r.daysAgo} day${r.daysAgo === 1 ? '' : 's'} ago)` : ''}.`);
+    if (m && r.outcome === 'expired') lines.push(html`Expired on ${endsOn(m.expiration_date)}`);
     if (m && ['granted', 'already_in', 'override'].includes(r.outcome) && m.expiration_date) {
-      lines.push(html`Membership valid until <strong>${displayDate(m.expiration_date)}</strong>${r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 30 ? ` (${r.daysLeft === 0 ? 'last day today' : `${r.daysLeft} day${r.daysLeft === 1 ? '' : 's'} left`})` : ''}.`);
+      lines.push(html`Membership valid until ${endsOn(m.expiration_date)}`);
     }
     if (r.outcome === 'already_in') lines.push(html`Already checked in at ${displayDateTime(r.lastCheckIn)}. Not counted again.`);
     if (r.outcome === 'override') lines.push(html`Entry allowed by ${req.user.display_name}. Reason recorded.`);

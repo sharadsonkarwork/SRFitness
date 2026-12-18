@@ -1,4 +1,5 @@
 import { html, raw, escape } from '../lib/html.mjs';
+import { displayDate, today, daysBetween } from '../lib/dates.mjs';
 
 const NAV = [
   { href: '/', label: 'Dashboard', key: 'dashboard', group: 'desk', icon: 'M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z' },
@@ -241,4 +242,12 @@ export function pagination({ page, pages, total, query = {}, path, noun = 'resul
 
 export function emptyState(title, text, action) {
   return html`<div class="empty"><h2>${title}</h2><p>${text}</p>${action ?? ''}</div>`;
+}
+
+/** A membership end date with its days left, shown the same way everywhere. */
+export function endsOn(date, now = today()) {
+  if (!date) return '';
+  const d = daysBetween(now, date);
+  const note = d > 0 ? `${d} day${d === 1 ? '' : 's'} left` : d === 0 ? 'last day today' : `${-d} day${d === -1 ? '' : 's'} ago`;
+  return html`<span class="ends${d < 0 ? ' ends-past' : ''}">${displayDate(date)} <span class="ends-days">· ${note}</span></span>`;
 }
